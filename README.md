@@ -1,0 +1,121 @@
+# NARA — satu agen, banyak kemampuan
+
+NARA adalah agen AI multi-fungsi berbahasa Indonesia: satu percakapan yang bisa
+mencari di web, menjalankan kode Python, menghitung, membaca dokumen yang kamu
+lampirkan, dan mengingat fakta antar-percakapan. Semua berjalan lokal di satu
+proses FastAPI dengan antarmuka web satu halaman.
+
+## Fitur
+
+- **8 mode kerja** — Asisten Umum, Riset & Berita, Coding & Debug, Analisis Data,
+  Dokumen & PDF, Penulis Konten, Penerjemah, Tutor & Penjelasan. Tiap mode punya
+  persona sendiri dan daftar alat yang diizinkan. Mode Riset otomatis melakukan
+  pencarian awal agar jawaban selalu berpijak pada sumber terbaru.
+- **Tool use nyata** — agen memanggil alat lewat protokol JSON, hasilnya
+  dikembalikan ke agen sebelum ia menyusun jawaban. Maksimal 4 langkah per pesan.
+- **10 alat**: `web_search`, `fetch_url`, `calculator`, `python` (sandbox),
+  `write_file`, `read_file`, `list_files`, `remember`, `recall`, `now`.
+- **Unggah dokumen** — PDF, DOCX, XLSX, CSV, TXT, MD. Teks diekstrak, dikirim
+  sebagai konteks, dan file aslinya disalin ke sandbox agar bisa diolah `pandas`.
+- **Percakapan persisten** — riwayat, judul otomatis, dan memori jangka panjang
+  tersimpan di SQLite (`data/app.db`).
+- **Streaming SSE** — token mengalir real-time, kartu alat muncul saat dieksekusi,
+  jawaban dirender sebagai Markdown (tabel, kode, tautan).
+- **UI gelap satu halaman** — tanpa framework, tanpa build step.
+
+## Menjalankan
+
+```bash
+pip install -r requirements.txt
+./run.sh                       # atau: python -m uvicorn app.main:app --port 12000
+```
+
+Buka <http://localhost:12000>.
+
+## Konfigurasi
+
+Semua opsional; nilai default sudah cocok untuk runtime OpenHands.
+
+| Variabel | Default | Fungsi |
+| --- | --- | --- |
+| `LLM_BASE_URL` | `http://127.0.0.1:60000/v1` | Endpoint OpenAI-compatible |
+| `LLM_API_KEY` | — | Kunci eksplisit (mis. kunci provider sendiri) |
+| `SESSION_API_KEY` | dibaca otomatis | Kunci sesi agent-server runtime |
+| `LLM_MODEL` | `openhands_Default` | Model default |
+| `AGENT_MAX_STEPS` | `4` | Batas langkah alat per pesan |
+| `LLM_TIMEOUT` | `300` | Timeout HTTP ke LLM (detik) |
+| `APP_PORT` | `12000` | Port server |
+
+Bila `LLM_API_KEY` tidak diisi, NARA mencari kunci sesi agent-server lokal
+(`SESSION_API_KEY` di proses `openhands-agent-server`) sehingga kredensial
+provider tidak pernah dibaca atau disimpan. Untuk memakai provider lain, cukup
+set `LLM_BASE_URL` + `LLM_API_KEY` ke endpoint OpenAI-compatible mana pun.
+
+## Arsitektur
+
+```
+browser ──HTTP/SSE──> FastAPI (app/main.py)
+                        │
+                        ├─ app/modes.py   persona + whitelist alat
+                        ├─ app/agent.py   loop pikir → alat → observasi
+                        ├─ app/tools.py   registry alat (sandbox, web, memori)
+                        └─ app/store.py   SQLite: conversations, messages, documents, memories
+                        │
+                        └──/v1/chat/completions──> LLM (OpenAI-compatible)
+```
+
+Catatan desain: endpoint `/v1/chat/completions` yang dipakai runtime menjawab
+berdasarkan *system prompt + pesan pengguna terakhir*, bukan seluruh riwayat.
+Karena itu `agent.py` menaruh transkrip percakapan dan isi dokumen di system
+prompt, dan setiap langkah mengirim ulang permintaan asli bersama hasil alat.
+Ini membuat percakapan multi-giliran tetap nyambung tanpa bergantung pada
+dukungan riwayat di sisi endpoint.
+
+## API
+
+| Metode | Path | Keterangan |
+| --- | --- | --- |
+| `GET` | `/api/health` | Status server + kesiapan LLM |
+| `GET` | `/api/bootstrap` | Mode, model, percakapan, memori |
+| `GET` | `/api/app` | Metadata aplikasi |
+| `GET` | `/api/conversations` | Daftar percakapan |
+| `POST` | `/api/conversations` | Buat percakapan (`{"mode": "..."}`) |
+| `PATCH` | `/api/conversations/{id}` | Ganti judul / mode |
+| `DELETE` | `/api/conversations/{id}` | Hapus percakapan |
+| `POST` | `/api/upload?conversation_id=...` | Unggah dokumen (multipart) |
+| `DELETE` | `/api/documents/{id}` | Hapus dokumen |
+| `GET` | `/api/memories` · `DELETE /api/memories/{key}` | Kelola memori |
+| `POST` | `/api/chat` | Streaming SSE: `step`, `token`, `tool_call`, `tool_result`, `replace`, `status`, `final`, `error` |
+
+Contoh verifikasi cepat:
+
+```bash
+curl -s localhost:12000/api/health
+CID=$(curl -s -X POST localhost:12000/api/conversations -H 'Content-Type: application/json' -d '{"mode":"general"}' | python -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
+  -d "{\"conversation_id\":\"$CID\",\"message\":\"Hitung 4839*291 dengan kalkulator\",\"mode\":\"general\"}"
+```
+
+## Keamanan dan batasan
+
+- `python` dan operasi file berjalan di `data/sandbox/<conversation_id>` dengan
+  timeout 30 detik; tidak ada akses jaringan khusus dari sandbox.
+- Alat dibatasi per mode — mode Penerjemah, misalnya, tidak bisa menjalankan kode.
+- Runtime membatasi satu langkah LLM maksimal 120 detik. Jika terlampaui, NARA
+  mencoba sekali lagi lalu memberi pesan yang jelas ke pengguna.
+- Hanya model yang aktif di runtime yang bisa dipakai; model lain akan
+  menghasilkan pesan "belum aktif", bukan kegagalan senyap.
+
+## Struktur berkas
+
+```
+app/
+  config.py    konfigurasi + resolusi kredensial LLM
+  store.py     SQLite (percakapan, pesan, dokumen, memori)
+  modes.py     definisi 8 mode
+  tools.py     registry alat + sandbox python
+  agent.py     loop agen, parsing tool-call, streaming
+  main.py      FastAPI, SSE, unggah dokumen
+  static/      index.html, styles.css, app.js
+data/          app.db, sandbox/ (dibuat otomatis, tidak di-commit)
+```
