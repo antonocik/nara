@@ -101,8 +101,13 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
 
 ## Keamanan dan batasan
 
-- `python` dan operasi file berjalan di `data/sandbox/<conversation_id>` dengan
-  timeout 30 detik; tidak ada akses jaringan khusus dari sandbox.
+- `python` dan operasi file berjalan dengan direktori kerja
+  `data/sandbox/<conversation_id>` dan timeout 45 detik. Alat file (`read_file`,
+  `write_file`, `list_files`) menolak path di luar folder itu. Ini batas
+  **kerja**, bukan batas keamanan: kode Python yang dijalankan tetap bisa
+  membaca berkas lain di mesin dan memakai jaringan, jadi jalankan NARA hanya
+  untuk pengguna yang kamu percaya (default `APP_HOST=0.0.0.0` membuka akses
+  dari jaringan lokal).
 - Alat dibatasi per mode — mode Penerjemah, misalnya, tidak bisa menjalankan kode.
 - Runtime membatasi satu langkah LLM maksimal 120 detik. Jika terlampaui, NARA
   mencoba sekali lagi lalu memberi pesan yang jelas ke pengguna.
@@ -128,4 +133,19 @@ app/
   main.py      FastAPI, SSE, unggah dokumen
   static/      index.html, styles.css, app.js
 data/          app.db, sandbox/ (dibuat otomatis, tidak di-commit)
+tests/         uji end-to-end, alat, dokumen, dan ketahanan
 ```
+
+## Pengujian
+
+```bash
+python -m pip install pytest
+python -m pytest tests -q                  # butuh app berjalan di :12000
+NARA_LLM=0 python -m pytest tests -q       # lewati uji yang memanggil model
+NARA_URL=http://127.0.0.1:12001 python -m pytest tests -q   # instance lain
+```
+
+Cakupannya: kontrak API, siklus percakapan, unggah PDF/DOCX/XLSX/CSV dan
+penolakan format lain, kedelapan mode beserta batas alatnya, eksekusi alat,
+percobaan keluar dari sandbox, fallback model, chat bersamaan, klien yang
+memutus stream, permintaan rusak, serta uji XSS pada perender markdown.

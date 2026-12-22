@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if ! python -c "import fastapi, uvicorn, httpx, pypdf, docx, pandas" 2>/dev/null; then
+if ! python -c "import fastapi, uvicorn, httpx, pypdf, docx, pandas, openpyxl, multipart" 2>/dev/null; then
   echo "Memasang dependensi…"
   python -m pip install -q -r requirements.txt
 fi
