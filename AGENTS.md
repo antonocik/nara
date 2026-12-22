@@ -143,3 +143,10 @@ kedua pada blok hasil — tautan pertama adalah judul.
 - Semua teks UI dan persona berbahasa Indonesia.
 - Ikon UI memakai SVG inline (`ICONS` di `app.js`), jangan emoji: font emoji
   tidak tersedia di lingkungan browser runtime.
+- Tangkapan layar README ada di `assets/screenshots/` dan dibuat dari app yang
+  benar-benar berjalan: jalankan server di `:12000`, isi satu percakapan demo
+  lewat `/api/chat` (pilih yang memakai alat, mis. `calculator`), lalu potret
+  dengan chromium headless (`puppeteer-core`, `executablePath: /usr/bin/chromium`,
+  `--no-sandbox`). Di halaman, set `localStorage.nara_conv` ke id percakapan itu
+  sebelum load agar isi chat langsung terbuka, dan `#thread.scrollTop = 0` supaya
+  potret mulai dari pertanyaan pengguna.

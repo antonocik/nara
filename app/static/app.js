@@ -78,6 +78,29 @@ function toast(message) {
   el._t = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+/* GitHub Pages serves the UI without the FastAPI backend, so the backend URL
+   is configurable: ?api=..., window.NARA_API from config.js, or the value the
+   user saves in the offline banner. */
+const apiParam = new URLSearchParams(location.search).get("api");
+if (apiParam) localStorage.nara_api = apiParam.replace(/\/+$/, "");
+
+const hostOf = (url) => {
+  try {
+    return new URL(url, location.href).hostname;
+  } catch (_) {
+    return "";
+  }
+};
+const isUiHost = (url) => /(^|\.)github\.io$/.test(hostOf(url));
+
+let savedApi = localStorage.nara_api || "";
+if (savedApi && isUiHost(savedApi)) {
+  localStorage.removeItem("nara_api");
+  savedApi = "";
+}
+const API_BASE = String(savedApi || window.NARA_API || "").replace(/\/+$/, "");
+const apiUrl = (path) => (/^https?:\/\//.test(path) ? path : `${API_BASE}${path}`);
+
 async function api(path, options = {}) {
   const res = await fetch(path, {
     cache: "no-store",
@@ -90,7 +113,11 @@ async function api(path, options = {}) {
       const data = await res.json();
       detail = data.error || data.detail || detail;
     } catch (_) {}
-    throw new Error(detail);
+    // 404/405 berarti yang dihubungi bukan backend NARA (mis. host GitHub Pages).
+    if (res.status === 404 || res.status === 405) {
+      showOffline(`${apiUrl(path)} menjawab ${res.status}. Isi URL backend yang benar.`);
+    }
+    throw new Error(`${detail} (HTTP ${res.status})`);
   }
   return res.status === 204 ? null : res.json();
 }
@@ -478,7 +505,7 @@ async function send() {
   setStreaming(true);
 
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch(apiUrl("/api/chat"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -492,7 +519,10 @@ async function send() {
     });
     if (!res.ok || !res.body) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || `HTTP ${res.status}`);
+      if (res.status === 404 || res.status === 405) {
+        showOffline(`${apiUrl("/api/chat")} menjawab ${res.status}. Isi URL backend yang benar.`);
+      }
+      throw new Error(data.error || `HTTP ${res.status} dari ${apiUrl("/api/chat")}`);
     }
 
     const reader = res.body.getReader();
