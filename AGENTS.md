@@ -63,6 +63,35 @@ setelah reset, jalankan ulang `./run.sh` dan cek `/api/health`.
   `openhands-agent-server` (atau env `LLM_API_KEY`). Header wajib
   `X-Session-API-Key`.
 
+## Menambah / mengganti model
+
+Katalog NARA = profil runtime yang lolos preflight. Akun ini hanya punya akses
+ke `openhands/deepseek-v4.1-flash` (profil `Default`) dan
+`openhands/deepseek-v4-flash` (profil `deepseek-v4-flash`); 52 model lain di
+`/api/llm/models/verified` ditolak `team_model_access_denied`.
+
+Membuat profil baru (butuh kunci terenkripsi dari profil yang sudah jalan,
+server yang mendekripsi — NARA tidak pernah memegang kredensial plaintext):
+
+```bash
+# 1. ambil konfigurasi profil yang sudah valid
+curl -s localhost:60000/api/profiles/Default -H "X-Session-API-Key: $KEY" \
+     -H "X-Expose-Secrets: encrypted"
+# 2. simpan sebagai profil baru dengan model lain
+curl -s -X POST localhost:60000/api/profiles/<nama> -H "X-Session-API-Key: $KEY" \
+     -H "X-Expose-Secrets: encrypted" -H 'Content-Type: application/json' \
+     -d '{"llm": {... , "model": "openhands/<model>"}}'
+# 3. uji profil, lalu segarkan katalog NARA
+curl -s -X POST localhost:60000/api/profiles/<nama>/validate -H "X-Session-API-Key: $KEY" \
+     -H "X-Expose-Secrets: encrypted" -H 'Content-Type: application/json' -d '{"llm": {...}}'
+curl -s -X POST localhost:12000/api/models/refresh
+```
+
+Nama profil menjadi id model dengan awalan `openhands_`, jadi beri nama
+`deepseek-v4-flash` (bukan `openhands_deepseek-v4-flash`) agar id-nya rapi.
+Profil lama yang kuncinya kedaluwarsa dibiarkan ada; preflight yang
+menyembunyikannya dari panel.
+
 ## Pencarian web
 
 DuckDuckGo HTML diakses lewat proxy pembaca `https://r.jina.ai/` karena
