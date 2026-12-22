@@ -21,6 +21,10 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
 
 Tidak ada test suite; verifikasi dilakukan lewat endpoint nyata seperti di atas.
 
+Lingkungan runtime bisa di-reset: `~/.local/lib/python3.13/site-packages` hilang dan
+proses uvicorn ikut mati. `./run.sh` sudah memasang ulang dependensi bila perlu;
+setelah reset, jalankan ulang `./run.sh` dan cek `/api/health`.
+
 ## Endpoint LLM runtime (penting)
 
 - `/v1/chat/completions` di `127.0.0.1:60000` adalah **agen OpenHands**, bukan LLM

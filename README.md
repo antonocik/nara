@@ -26,9 +26,10 @@ proses FastAPI dengan antarmuka web satu halaman.
 ## Menjalankan
 
 ```bash
-pip install -r requirements.txt
-./run.sh                       # atau: python -m uvicorn app.main:app --port 12000
+./run.sh                       # memasang dependensi bila belum ada, lalu jalan di port 12000
 ```
+
+Setara dengan `pip install -r requirements.txt && python -m uvicorn app.main:app --port 12000`.
 
 Buka <http://localhost:12000>.
 
