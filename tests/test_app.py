@@ -88,6 +88,13 @@ def test_api_allows_cross_origin_ui(api: httpx.Client) -> None:
     )
 
 
+def test_frontend_uses_the_configured_api_base() -> None:
+    """A hardcoded /api path breaks the UI once it is hosted on GitHub Pages."""
+    src = (Path(__file__).resolve().parent.parent / "app" / "static" / "app.js").read_text()
+    assert 'fetch("/api' not in src and "fetch('/api" not in src and "fetch(`/api" not in src
+    assert 'fetch(apiUrl("/api/chat")' in src
+
+
 def test_pages_build_is_current() -> None:
     """docs/ is generated from app/static; a stale copy breaks the live site."""
     root = Path(__file__).resolve().parent.parent

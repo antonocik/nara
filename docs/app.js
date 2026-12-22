@@ -511,7 +511,7 @@ async function send() {
   setStreaming(true);
 
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch(apiUrl("/api/chat"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -525,7 +525,10 @@ async function send() {
     });
     if (!res.ok || !res.body) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || `HTTP ${res.status}`);
+      if (res.status === 404 || res.status === 405) {
+        showOffline(`${apiUrl("/api/chat")} menjawab ${res.status}. Isi URL backend yang benar.`);
+      }
+      throw new Error(data.error || `HTTP ${res.status} dari ${apiUrl("/api/chat")}`);
     }
 
     const reader = res.body.getReader();
