@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import store
+from . import skills, store
 from .config import SANDBOX_DIR
 
 USER_AGENT = (
@@ -400,6 +400,25 @@ TOOLS: dict[str, Tool] = {
         "now()",
         "Tanggal dan jam saat ini (zona waktu server).",
         lambda: now(),
+    ),
+    "install_skill": Tool(
+        "install_skill",
+        "install_skill(url: str)",
+        "Pasang keterampilan (skill) baru dari tautan GitHub, mis. "
+        "https://github.com/pemilik/repo/tree/main/skills/nama-skill",
+        lambda url: install_skill(url),
+    ),
+    "list_skills": Tool(
+        "list_skills",
+        "list_skills()",
+        "Daftar keterampilan yang terpasang beserta status aktifnya.",
+        lambda: list_skills(),
+    ),
+    "use_skill": Tool(
+        "use_skill",
+        "use_skill(name: str)",
+        "Baca isi lengkap satu keterampilan terpasang (slug atau namanya) untuk dipakai.",
+        lambda name: use_skill(name),
     ),
 }
 

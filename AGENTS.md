@@ -70,6 +70,14 @@ kedua pada blok hasil — tautan pertama adalah judul.
 - Ikon UI memakai SVG inline (`ICONS` di `app.js`), jangan emoji: font emoji
   tidak tersedia di lingkungan browser runtime.
 
+## Keterampilan dari GitHub
+- `app/skills.py` menangani parse tautan (tree/blob/root/raw/singkatan), resolusi branch
+  (nama branch boleh mengandung `/`), unduhan teks berbatas, dan pemindaian pola berbahaya.
+- Alat `install_skill`, `list_skills`, `use_skill` ada di semua mode (`modes.SKILL_TOOLS`).
+- Indeks keterampilan aktif disuntik ke system prompt oleh `agent.build_system_prompt`.
+- Fixture uji: `tests/fixtures/skills/{aman,jahat}` — dipakai untuk memastikan skill jahat
+  ditolak dan skill aman bisa dipasang lewat tautan GitHub sungguhan.
+
 ## Pelajaran (media & kejujuran)
 - Permintaan video panjang mudah menabrak batas ~120 detik per langkah. `CAPABILITIES`
   memuat "Anggaran kerja media" (≤8 detik per render, 12–20 fps, ≤720p, gabung segmen

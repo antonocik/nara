@@ -126,6 +126,38 @@ a { color: #9aa6ff; }
   background: var(--panel-2); border: 1px solid var(--line); color: #cfd6e4;
   font-size: 12.5px; text-transform: none; letter-spacing: 0;
 }
+.skills { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
+.skill-list { display: flex; flex-direction: column; gap: 3px; max-height: 20vh; overflow-y: auto; }
+.skill {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 8px; border-radius: 9px; border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03); font-size: 12.5px; color: #c3cada;
+}
+.skill.off { opacity: 0.5; }
+.skill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); flex: none; }
+.skill.off .dot { background: var(--muted-2); }
+.skill .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill button {
+  border: 0; background: transparent; color: var(--muted-2);
+  font-size: 11px; padding: 2px 4px; border-radius: 6px; line-height: 1;
+}
+.skill button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.skill-form { display: flex; gap: 6px; }
+.skill-form input {
+  flex: 1; min-width: 0; padding: 7px 9px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04);
+  color: #dfe4ff; font-size: 12px;
+}
+.skill-form input:focus { outline: none; border-color: rgba(111, 125, 255, 0.6); }
+.skill-form button {
+  padding: 7px 10px; border-radius: 9px; font-size: 12px; font-weight: 600;
+  border: 1px solid rgba(111, 125, 255, 0.35);
+  background: linear-gradient(135deg, rgba(111, 125, 255, 0.2), rgba(56, 214, 196, 0.16));
+  color: #dfe4ff;
+}
+.skill-form button:disabled { opacity: 0.55; }
+.skill-hint { font-size: 10.5px; color: var(--muted-2); line-height: 1.45; word-break: break-word; }
+
 .status { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted-2); padding-left: 2px; }
 .status i { width: 7px; height: 7px; border-radius: 50%; background: #ffc857; box-shadow: 0 0 0 3px rgba(255, 200, 87, 0.12); }
 .status.ok i { background: var(--accent-2); box-shadow: 0 0 0 3px rgba(56, 214, 196, 0.14); }

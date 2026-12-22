@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, store
+from . import agent, skills, store
 from .config import DB_PATH, DEFAULT_MODEL, SANDBOX_DIR, STATIC_DIR, llm_credentials
 from .modes import get_mode, modes_payload
 
@@ -226,7 +226,56 @@ async def bootstrap() -> dict[str, Any]:
         "models": models,
         "default_model": DEFAULT_MODEL if any(m["id"] == DEFAULT_MODEL for m in models) else models[0]["id"],
         "conversations": store.list_conversations(),
+        "skills": skills.list_skills(),
     }
+
+
+class SkillIn(BaseModel):
+    url: str
+
+
+class SkillToggleIn(BaseModel):
+    enabled: bool
+
+
+@app.get("/api/skills")
+async def skills_list() -> dict[str, Any]:
+    return {"skills": skills.list_skills()}
+
+
+@app.post("/api/skills")
+async def skills_install(payload: SkillIn) -> dict[str, Any]:
+    try:
+        result = await asyncio.to_thread(skills.install_skill, payload.url)
+    except skills.SkillError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result
+
+
+@app.get("/api/skills/{slug}")
+async def skills_detail(slug: str) -> dict[str, Any]:
+    try:
+        data = await asyncio.to_thread(skills.read_skill, slug)
+    except skills.SkillError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return data
+
+
+@app.patch("/api/skills/{slug}")
+async def skills_toggle(slug: str, payload: SkillToggleIn) -> dict[str, Any]:
+    try:
+        return await asyncio.to_thread(skills.set_enabled, slug, payload.enabled)
+    except skills.SkillError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.delete("/api/skills/{slug}")
+async def skills_delete(slug: str) -> dict[str, Any]:
+    try:
+        await asyncio.to_thread(skills.remove_skill, slug)
+    except skills.SkillError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True}
 
 
 class ConversationIn(BaseModel):

@@ -12,7 +12,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 
-from . import store, tools
+from . import skills, store, tools
 from .config import MAX_AGENT_STEPS, REQUEST_TIMEOUT, llm_credentials
 from .modes import Mode
 
@@ -124,6 +124,7 @@ def build_system_prompt(
             + docs
         )
     parts.append(CAPABILITIES)
+    parts.append(skills.prompt_block())
     parts.append(STYLE)
     return "\n".join(parts)
 

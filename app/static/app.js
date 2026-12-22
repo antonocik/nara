@@ -65,6 +65,7 @@ const state = {
   docs: [],
   mode: "general",
   model: null,
+  skills: [],
   streaming: false,
   controller: null,
   stick: true,
@@ -305,6 +306,98 @@ async function refreshModels() {
     renderModels();
   } catch (_) {
     /* keep the last known list */
+  }
+}
+
+function renderSkills(list) {
+  state.skills = list || [];
+  const wrap = $("#skillList");
+  wrap.innerHTML = "";
+  $("#skillCount").textContent = state.skills.length ? `(${state.skills.length})` : "";
+  $("#skillChip").classList.toggle("hidden", !state.skills.length);
+  $("#skillChip").textContent = `${state.skills.length} skill`;
+
+  if (!state.skills.length) {
+    $("#skillHint").textContent =
+      "Belum ada keterampilan. Tempel tautan GitHub, mis. github.com/anthropics/skills/tree/main/skills/pdf";
+    return;
+  }
+  $("#skillHint").textContent =
+    "Keterampilan aktif ikut terbaca agen di semua mode. Klik nama untuk status aktif/nonaktif.";
+
+  state.skills.forEach((skill) => {
+    const row = document.createElement("div");
+    const on = skill.enabled !== false;
+    row.className = "skill" + (on ? "" : " off");
+    row.title = `${skill.description || ""}\n${skill.source || ""}`;
+    row.innerHTML = `<span class="dot"></span><span class="name">${esc(skill.name)}</span>
+      <button class="toggle" title="${on ? "Nonaktifkan" : "Aktifkan"}">${on ? "aktif" : "nonaktif"}</button>
+      <button class="del" title="Hapus keterampilan">✕</button>`;
+    row.querySelector(".toggle").addEventListener("click", async (event) => {
+      event.stopPropagation();
+      try {
+        await api(`/api/skills/${skill.slug}`, {
+          method: "PATCH",
+          body: JSON.stringify({ enabled: !on }),
+        });
+        await refreshSkills();
+        toast(`Keterampilan "${skill.name}" ${on ? "dinonaktifkan" : "diaktifkan"}.`);
+      } catch (err) {
+        toast(`Gagal mengubah status: ${err.message}`);
+      }
+    });
+    row.querySelector(".del").addEventListener("click", async (event) => {
+      event.stopPropagation();
+      if (!confirm(`Hapus keterampilan "${skill.name}"?`)) return;
+      try {
+        await api(`/api/skills/${skill.slug}`, { method: "DELETE" });
+        await refreshSkills();
+        toast(`Keterampilan "${skill.name}" dihapus.`);
+      } catch (err) {
+        toast(`Gagal menghapus: ${err.message}`);
+      }
+    });
+    wrap.appendChild(row);
+  });
+}
+
+async function refreshSkills() {
+  try {
+    const data = await api("/api/skills");
+    renderSkills(data.skills);
+  } catch (_) {
+    /* biarkan daftar terakhir */
+  }
+}
+
+async function installSkill(url) {
+  const btn = $("#skillBtn");
+  const input = $("#skillUrl");
+  const value = (url || input.value || "").trim();
+  if (!value) {
+    toast("Tempel dulu tautan GitHub-nya.");
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "…";
+  $("#skillHint").textContent = "Mengunduh dari GitHub…";
+  try {
+    const data = await api("/api/skills", { method: "POST", body: JSON.stringify({ url: value }) });
+    const skill = data.skill;
+    input.value = "";
+    await refreshSkills();
+    const extra = data.replaced ? "diperbarui" : "dipasang";
+    toast(`Keterampilan "${skill.name}" ${extra} (${skill.files.length} berkas).`);
+    $("#skillHint").textContent = `"${skill.name}" ${extra}: ${skill.description}`;
+    if (skill.flagged && skill.flagged.length) {
+      toast(`Catatan keamanan: ${skill.flagged[0]}`);
+    }
+  } catch (err) {
+    $("#skillHint").textContent = `Gagal memasang: ${err.message}`;
+    toast(`Gagal memasang: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Pasang";
   }
 }
 
@@ -768,6 +861,7 @@ async function boot() {
   renderModes();
   renderModels();
   renderConversations(data.conversations);
+  renderSkills(data.skills || []);
   $("#modelChip").textContent = labelOf(state.model);
   setMode(localStorage.nara_mode || "general");
   checkHealth();
@@ -794,6 +888,10 @@ async function boot() {
   $("#newChat").addEventListener("click", () => {
     newChat();
     closeSidebar();
+  });
+  $("#skillForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    installSkill();
   });
   $("#stopBtn").addEventListener("click", () => state.controller && state.controller.abort());
   $("#attachBtn").addEventListener("click", () => $("#fileInput").click());

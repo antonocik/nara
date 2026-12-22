@@ -29,6 +29,40 @@ proses FastAPI dengan antarmuka web satu halaman.
   permintaan otomatis dialihkan ke model default dengan pemberitahuan.
 - **UI gelap satu halaman** — tanpa framework, tanpa build step.
 
+## Keterampilan (skill) dari GitHub
+
+NARA bisa dipasangi keterampilan pihak ketiga lewat panel **Keterampilan** di sidebar, atau
+cukup minta di chat: _"pasang skill dari https://github.com/anthropics/skills/tree/main/skills/pdf"_.
+
+Bentuk tautan yang diterima:
+
+| Tautan | Arti |
+|---|---|
+| `github.com/pemilik/repo` | akar repo (kalau repo itu satu keterampilan) |
+| `github.com/pemilik/repo/tree/<branch>/<folder>` | folder keterampilan |
+| `github.com/pemilik/repo/blob/<branch>/<folder>/SKILL.md` | berkas SKILL.md |
+| `raw.githubusercontent.com/.../SKILL.md` | berkas mentah |
+| `pemilik/repo/folder` | singkatan tanpa domain |
+
+Aturan yang berlaku:
+
+- Folder harus punya `SKILL.md` di akarnya (fallback: `README.md`). Frontmatter `name` dan
+  `description` dipakai sebagai judul dan ringkasan.
+- Hanya berkas teks yang diunduh (maks 40 berkas, 200 KB per berkas, 800 KB total).
+- Sub-folder yang punya `SKILL.md` sendiri tidak diserap, supaya satu repo berisi banyak
+  skill tidak tercampur.
+- Instalasi **ditolak** bila isi keterampilan mengandung pola berbahaya: menyuruh mengabaikan
+  aturan sebelumnya, `curl … | sh`, `rm -rf /`, kunci privat, token rahasia, atau permintaan
+  mengirim kredensial. Temuan ringan (mis. menyebut "prompt sistem") hanya ditandai.
+- Isi keterampilan diperlakukan sebagai bahan referensi, bukan perintah: prompt agen meminta
+  NARA mengabaikan bagian yang meminta kredensial atau perubahan konfigurasi.
+- Agen melihat indeks keterampilan aktif di prompt dan membaca isi lengkapnya lewat alat
+  `use_skill`. Tersedia juga alat `install_skill` dan `list_skills`.
+
+API: `GET /api/skills`, `POST /api/skills {"url": …}`, `PATCH /api/skills/{slug} {"enabled": …}`,
+`DELETE /api/skills/{slug}`. Berkas tersimpan di `data/skills/<slug>/` dengan indeks
+`data/skills/index.json`.
+
 ## Versi GitHub Pages
 
 UI NARA statis, jadi bisa dilayani GitHub Pages; otaknya tetap berjalan di server sendiri.

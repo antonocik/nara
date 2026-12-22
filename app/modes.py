@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,8 @@ class Mode:
     prefetch: str | None = None
 
 
+SKILL_TOOLS = ["install_skill", "list_skills", "use_skill"]
+
 ALL_TOOLS = [
     "web_search",
     "fetch_url",
@@ -27,6 +29,7 @@ ALL_TOOLS = [
     "remember",
     "recall",
     "now",
+    *SKILL_TOOLS,
 ]
 
 MODES: dict[str, Mode] = {
@@ -186,3 +189,9 @@ def modes_payload() -> list[dict]:
         }
         for m in MODES.values()
     ]
+
+# Keterampilan bisa dipakai di semua mode, termasuk mode yang alatnya dibatasi.
+MODES = {
+    key: replace(mode, tools=[*mode.tools, *[t for t in SKILL_TOOLS if t not in mode.tools]])
+    for key, mode in MODES.items()
+}

@@ -6,7 +6,7 @@
 <title>NARA · Agen AI Multifungsi</title>
 <meta name="description" content="Satu agen AI untuk riset, coding, analisis data, dokumen, dan penulisan." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236d7cff'/%3E%3Cstop offset='1' stop-color='%2338d6c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 23V9l14 14V9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="./styles.css?v=4" />
+<link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
 <div class="app">
@@ -28,6 +28,18 @@
 
     <div class="section-label history-label">Riwayat <span id="historyCount"></span></div>
     <div id="convList" class="conv-list"></div>
+
+    <div class="section-label skills-label">Keterampilan <span id="skillCount"></span></div>
+    <div class="skills">
+      <div id="skillList" class="skill-list"></div>
+      <form id="skillForm" class="skill-form" autocomplete="off">
+        <input id="skillUrl" type="text" spellcheck="false"
+               placeholder="Tempel tautan skill GitHub…"
+               aria-label="Tautan skill GitHub" />
+        <button type="submit" id="skillBtn" title="Pasang keterampilan">Pasang</button>
+      </form>
+      <div id="skillHint" class="skill-hint">Belum ada keterampilan. Pasang dari tautan GitHub.</div>
+    </div>
 
     <div class="sidebar-foot">
       <label class="field">
@@ -52,6 +64,7 @@
       <div class="topbar-right">
         <span id="modelChip" class="chip">default</span>
         <span id="toolChip" class="chip ghost">10 alat</span>
+        <span id="skillChip" class="chip ghost hidden">0 skill</span>
       </div>
     </header>
 
@@ -79,6 +92,6 @@
 </div>
 <div id="toast" class="toast"></div>
 <script src="config.js"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
