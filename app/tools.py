@@ -360,8 +360,9 @@ TOOLS: dict[str, Tool] = {
     "python": Tool(
         "python",
         "python(code: str)",
-        "Jalankan kode Python 3 (pandas & numpy tersedia) dan kembalikan output. "
-        "Gunakan print() untuk melihat hasil.",
+        "Jalankan kode Python 3 dan kembalikan output. Tersedia pandas, numpy, Pillow, "
+        "imageio (+imageio_ffmpeg). Batas 45 detik per panggilan; berkas baru di sandbox "
+        "otomatis dilaporkan dengan tautan unduh. Gunakan print() untuk melihat hasil.",
         lambda code, conv_id="": run_python(code, conv_id),
     ),
     "write_file": Tool(

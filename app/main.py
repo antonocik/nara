@@ -105,8 +105,9 @@ def auto_title(text: str) -> str:
 def friendly_error(raw: str) -> str:
     if "504" in raw or "timed out" in raw.lower():
         return (
-            "Model kehabisan waktu (batas 120 detik per langkah). Coba pertanyaan yang lebih "
-            "spesifik, kurangi lampiran, atau ulangi sekali lagi."
+            "Model kehabisan waktu (batas ~120 detik per langkah). Untuk permintaan video/animasi "
+            "minta durasi lebih pendek (≤10 detik) atau resolusi lebih kecil, kurangi lampiran, "
+            "lalu ulangi. Berkas yang sudah jadi tetap tersimpan di sandbox percakapan ini."
         )
     if "Agent run ended with status: error" in raw:
         return "Model ini belum aktif di runtime. Pilih model Default di panel kiri."

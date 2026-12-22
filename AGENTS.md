@@ -69,3 +69,11 @@ kedua pada blok hasil — tautan pertama adalah judul.
 - Semua teks UI dan persona berbahasa Indonesia.
 - Ikon UI memakai SVG inline (`ICONS` di `app.js`), jangan emoji: font emoji
   tidak tersedia di lingkungan browser runtime.
+
+## Pelajaran (media & kejujuran)
+- Permintaan video panjang mudah menabrak batas ~120 detik per langkah. `CAPABILITIES`
+  memuat "Anggaran kerja media" (≤8 detik per render, 12–20 fps, ≤720p, gabung segmen
+  dengan ffmpeg) dan cara membuat audio sintetis (numpy → WAV → `-c:a aac -shortest`).
+- Model bisa mengarang "berkas sudah jadi". Dua penjaga di `app/agent.py`:
+  langkah koreksi bila klaim artefak tanpa satu pun alat dijalankan, dan
+  `_sanitize_links()` yang menghapus tautan `/api/files/...` yang tidak ada di sandbox.

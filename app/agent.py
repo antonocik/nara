@@ -78,7 +78,21 @@ CAPABILITIES = """
   `/api/files/<id_percakapan>/<nama_berkas>`.
 - Untuk permintaan video: tawarkan animasi GIF dari frame yang kamu gambar sendiri, atau
   storyboard + skrip. Setelah berkas jadi, berikan tautan unduhnya dengan Markdown.
-- Jangan pernah mengarang tautan berkas. Pakai tautan yang benar-benar dilaporkan alat.
+- Jangan pernah mengarang tautan berkas. Pakai tautan yang benar-benar dilaporkan alat,
+  dan jangan mengaku berkas "sudah jadi" sebelum alat `python` benar-benar melaporkannya.
+- Jangan merujuk fitur antarmuka yang tidak ada (mis. "panel berkas", "tombol ekspor").
+  Tautkan berkasnya langsung dengan Markdown.
+
+## Anggaran kerja media
+- Alat `python` berhenti di 45 detik dan satu langkah maksimal ~120 detik. Rancang render
+  yang selesai di bawah 40 detik: durasi ≤ 8 detik, 12–20 fps, resolusi ≤ 720p.
+- Butuh klip lebih panjang? Render per segmen (mis. 3 × 8 detik) dalam beberapa panggilan
+  `python`, lalu gabungkan dengan ffmpeg dari `imageio_ffmpeg.get_ffmpeg_exe()`.
+- Audio: tidak ada TTS. Buat suara sintetis dengan numpy → WAV (modul `wave`), lalu gabung:
+  `ffmpeg -i video.mp4 -i audio.wav -c:v copy -c:a aac -shortest hasil.mp4`.
+  Katakan terus terang bahwa suaranya musik/efek, bukan narasi bersuara.
+- Ukuran frame kelipatan 16 (640×360, 960×540) agar imageio tidak mengubah ukuran.
+- Sebelum render berat, sebutkan perkiraan durasi/berat, dan mulai dari versi kecil.
 """
 
 
@@ -335,6 +349,50 @@ def _compact_observations(observations: list[str]) -> list[str]:
     return out
 
 
+ARTIFACT_WORDS = re.compile(
+    r"\b(video|animasi|gif|gambar|poster|grafik|chart|audio|musik|mp3|wav|mp4|csv|xlsx|pdf|berkas|file)\b",
+    re.I,
+)
+CLAIM_WORDS = re.compile(
+    r"(sudah (selesai|jadi|dibuat|dirender|digabung)|berikut hasil|tersimpan di|silakan unduh)",
+    re.I,
+)
+MD_LINK = re.compile(r"\[([^\]]*)\]\((/api/files/[^)\s]+)\)")
+BARE_LINK = re.compile(r"(?<![\w(])(/api/files/[^\s)<\]\"']+)")
+
+
+def _existing_files(conv_id: str) -> set[str]:
+    return tools._sandbox_files(conv_id)
+
+
+def _sanitize_links(text: str, conv_id: str) -> tuple[str, list[str]]:
+    """Buang tautan berkas yang tidak benar-benar ada di sandbox percakapan."""
+    files = _existing_files(conv_id)
+    missing: list[str] = []
+
+    def keep(url: str) -> bool:
+        name = url.split(f"/api/files/{conv_id}/", 1)[-1]
+        return name in files
+
+    def md(match: re.Match[str]) -> str:
+        label, url = match.group(1), match.group(2)
+        if keep(url):
+            return match.group(0)
+        missing.append(url)
+        return f"_{label or url} (belum ada berkasnya)_"
+
+    def bare(match: re.Match[str]) -> str:
+        url = match.group(1)
+        if keep(url):
+            return url
+        missing.append(url)
+        return ""
+
+    cleaned = MD_LINK.sub(md, text)
+    cleaned = BARE_LINK.sub(bare, cleaned)
+    return cleaned, missing
+
+
 async def run_agent(
     conv_id: str,
     mode: Mode,
@@ -405,6 +463,21 @@ async def run_agent(
         call = extract_tool_call(raw) if mode.tools and not last else None
         if not call:
             final_text = strip_tool_blocks(raw).strip()
+            if (
+                not last
+                and not steps
+                and ARTIFACT_WORDS.search(request)
+                and CLAIM_WORDS.search(final_text)
+            ):
+                observations.append(
+                    "Belum ada satu pun alat yang dijalankan giliran ini, jadi belum ada berkas "
+                    "nyata. Jangan mengaku hasil sudah jadi. Panggil `python` sekarang untuk "
+                    "benar-benar membuat berkasnya (patuhi anggaran render), atau katakan terus "
+                    "terang bahwa belum dibuat."
+                )
+                final_text = ""
+                yield {"type": "replace", "content": ""}
+                continue
             break
 
         tool_name = call["tool"]
@@ -460,4 +533,11 @@ async def run_agent(
         else:
             final_text = strip_tool_blocks(raw).strip()
 
+    final_text, missing = _sanitize_links(final_text, conv_id)
+    if missing:
+        final_text = (
+            "> ⚠️ Sebagian tautan berkas di bawah tidak ada di sandbox percakapan ini, jadi "
+            "sudah dihapus. Minta ulang bagian itu kalau berkasnya memang dibutuhkan.\n\n"
+            + final_text
+        )
     yield {"type": "final", "content": final_text, "steps": steps}
