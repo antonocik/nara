@@ -83,22 +83,47 @@ function toast(message) {
    user saves in the offline banner. */
 const apiParam = new URLSearchParams(location.search).get("api");
 if (apiParam) localStorage.nara_api = apiParam.replace(/\/+$/, "");
-const API_BASE = String(localStorage.nara_api || window.NARA_API || "").replace(/\/+$/, "");
+
+const hostOf = (url) => {
+  try {
+    return new URL(url, location.href).hostname;
+  } catch (_) {
+    return "";
+  }
+};
+const isUiHost = (url) => /(^|\.)github\.io$/.test(hostOf(url));
+
+let savedApi = localStorage.nara_api || "";
+if (savedApi && isUiHost(savedApi)) {
+  localStorage.removeItem("nara_api");
+  savedApi = "";
+}
+const API_BASE = String(savedApi || window.NARA_API || "").replace(/\/+$/, "");
 const apiUrl = (path) => (/^https?:\/\//.test(path) ? path : `${API_BASE}${path}`);
 
 async function api(path, options = {}) {
-  const res = await fetch(apiUrl(path), {
-    cache: "no-store",
-    headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
-    ...options,
-  });
+  let res;
+  try {
+    res = await fetch(apiUrl(path), {
+      cache: "no-store",
+      headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
+      ...options,
+    });
+  } catch (err) {
+    showOffline(`Tidak bisa menghubungi ${API_BASE || location.origin}`);
+    throw err;
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {
       const data = await res.json();
       detail = data.error || data.detail || detail;
     } catch (_) {}
-    throw new Error(detail);
+    // 404/405 berarti yang dihubungi bukan backend NARA (mis. host GitHub Pages).
+    if (res.status === 404 || res.status === 405) {
+      showOffline(`${apiUrl(path)} menjawab ${res.status}. Isi URL backend yang benar.`);
+    }
+    throw new Error(`${detail} (HTTP ${res.status})`);
   }
   return res.status === 204 ? null : res.json();
 }
@@ -814,6 +839,29 @@ async function boot() {
   });
 }
 
+let offlineWired = false;
+
+function showOffline(reason) {
+  const banner = $("#offline");
+  banner.classList.remove("hidden");
+  $("#offlineWhy").textContent = reason;
+  $("#apiInput").value = API_BASE;
+  if (offlineWired) return;
+  offlineWired = true;
+  $("#retryBoot").addEventListener("click", () => location.reload());
+  $("#saveApi").addEventListener("click", () => {
+    let url = $("#apiInput").value.trim().replace(/\/+$/, "");
+    if (!url) {
+      localStorage.removeItem("nara_api");
+      return location.reload();
+    }
+    if (!/^https?:\/\//.test(url)) url = `https://${url}`;
+    if (isUiHost(url)) return toast("Itu alamat UI, bukan backend. Isi URL server NARA.");
+    localStorage.nara_api = url;
+    location.reload();
+  });
+}
+
 async function bootWithRetry() {
   const wait = [0, 1000, 2000, 4000];
   let lastError = null;
@@ -828,16 +876,7 @@ async function bootWithRetry() {
       console.error(err);
     }
   }
-  $("#offline").classList.remove("hidden");
-  $("#apiInput").value = API_BASE;
-  $("#retryBoot").addEventListener("click", () => location.reload());
-  $("#saveApi").addEventListener("click", () => {
-    let url = $("#apiInput").value.trim().replace(/\/+$/, "");
-    if (!url) return toast("Isi URL backend dulu");
-    if (!/^https?:\/\//.test(url)) url = `https://${url}`;
-    localStorage.nara_api = url;
-    location.reload();
-  });
+  showOffline(`Backend tidak menjawab: ${API_BASE || location.origin}`);
   toast(`Gagal memuat: ${lastError?.message || "backend tidak menjawab"}`);
 }
 
