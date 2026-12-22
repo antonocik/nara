@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -26,6 +27,21 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("nara")
 
 app = FastAPI(title="NARA - Multi-Function AI Agent", docs_url=None, redoc_url=None)
+
+# UI statis (mis. GitHub Pages) boleh memanggil backend ini dari origin lain.
+DEFAULT_ORIGINS = [
+    "https://antonocik.github.io",
+    "http://localhost:12000",
+    "http://127.0.0.1:12000",
+]
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS or DEFAULT_ORIGINS,
+    allow_origin_regex=os.getenv("ALLOWED_ORIGIN_REGEX", r"https://.*\.prod-runtime\.all-hands\.dev"),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024

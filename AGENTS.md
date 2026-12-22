@@ -52,6 +52,10 @@ kedua pada blok hasil — tautan pertama adalah judul.
 - `main._probe_models_foreground()` menguji setiap model sekali saat startup (~60 detik,
   22 model) lalu mengisi `MODEL_PROBE`. `/api/models` dan `/api/bootstrap` menyertakan
   `available`; `usable_model()` mengalihkan model mati ke `DEFAULT_MODEL`.
+- Tidak ada TTS lokal (espeak/pico/gtts tidak terpasang). Audio video dibuat
+  sintetis dengan numpy (pad, bass, pluck, kick, whoosh FFT) lalu di-mux:
+  `ffmpeg -i video.mp4 -i audio.wav -c:v copy -c:a aac -b:a 192k -shortest`.
+  Biner ffmpeg diambil dari `imageio_ffmpeg.get_ffmpeg_exe()`.
 - Sandbox punya Pillow, numpy, imageio + imageio-ffmpeg (tanpa ffmpeg di PATH — imageio
   membawa binernya sendiri), jadi `.gif` dan `.mp4` bisa dibuat. `tools.run_python`
   melaporkan berkas baru + tautan `/api/files/<conv>/<nama>`; frontend merendernya sebagai

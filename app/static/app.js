@@ -71,6 +71,10 @@ const state = {
 };
 
 /* ------------------------------------------------------------------ helpers */
+/* Di GitHub Pages UI ini dilayani statis, jadi backend dipilih lewat window.NARA_API. */
+const API_BASE = String(window.NARA_API || "").replace(/\/+$/, "");
+const apiUrl = (path) => (/^https?:\/\//.test(path) ? path : `${API_BASE}${path}`);
+
 function toast(message) {
   const el = $("#toast");
   el.textContent = message;
@@ -80,7 +84,7 @@ function toast(message) {
 }
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
     ...options,
   });
@@ -122,8 +126,8 @@ function inline(text) {
     return `\u0001${codes.length - 1}\u0001`;
   });
   out = out
-    .replace(/!?\[([^\]]*)\]\(\/api\/files\/([^)\s]+)\)/g, (_, label, path) => artifact(`/api/files/${path}`, label))
-    .replace(/(^|[\s(])(\/api\/files\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener" download>${url}</a>`)
+    .replace(/!?\[([^\]]*)\]\(\/api\/files\/([^)\s]+)\)/g, (_, label, path) => artifact(apiUrl(`/api/files/${path}`), label))
+    .replace(/(^|[\s(])(\/api\/files\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${apiUrl(url)}" target="_blank" rel="noopener" download>${url}</a>`)
     .replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
@@ -512,7 +516,7 @@ async function send() {
   setStreaming(true);
 
   try {
-    const res = await fetch("/api/chat", {
+    const res = await fetch(apiUrl("/api/chat"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
