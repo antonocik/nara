@@ -19,7 +19,15 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
   -d "{\"conversation_id\":\"$CID\",\"message\":\"Hitung 4839*291 dengan kalkulator\",\"mode\":\"general\"}"
 ```
 
-Tidak ada test suite; verifikasi dilakukan lewat endpoint nyata seperti di atas.
+Ada test suite di `tests/` (butuh app berjalan):
+
+```bash
+python -m pytest tests -q              # 65 uji, ~100 detik
+NARA_LLM=0 python -m pytest tests -q   # lewati uji yang memanggil model
+```
+
+Uji yang membaca `data/` langsung (`test_upload_sanitizes_filename`, uji memori)
+otomatis di-skip bila `NARA_URL` bukan instance lokal :12000.
 
 Lingkungan runtime bisa di-reset: `~/.local/lib/python3.13/site-packages` hilang dan
 proses uvicorn ikut mati. `./run.sh` sudah memasang ulang dependensi bila perlu;
@@ -61,6 +69,23 @@ DuckDuckGo HTML diakses lewat proxy pembaca `https://r.jina.ai/` karena
 Mojeek/DDG langsung sering diblokir. Bila hasil kosong, `web_search` mengulang
 dengan kueri yang disederhanakan (`_simplify`). Snippet diambil dari tautan
 kedua pada blok hasil — tautan pertama adalah judul.
+
+## Catatan dari putaran pengujian
+
+- `run_python` hanya menyetel direktori kerja, **bukan** kotak pasir keamanan:
+  kode tetap bisa membaca berkas lain dan memakai jaringan. Jangan menulis klaim
+  isolasi di dokumentasi. Alat file (`_safe_path`) memakai
+  `Path.is_relative_to`, bukan `startswith`, supaya `conv_abc` tidak bisa
+  membaca folder `conv_abcdef`.
+- `openpyxl` wajib ada untuk unggah XLSX (pandas membutuhkannya saat menulis;
+  pembacaan juga). Sudah masuk `requirements.txt` dan pengecekan `run.sh`.
+- `GET /api/app`, `GET /api/memories`, dan `DELETE /api/memories/{key}` ada di
+  README; jangan hapus rutenya tanpa memperbarui tabel API.
+- Aset statis dikirim dengan `Cache-Control: no-cache`; tanpa itu browser
+  memakai `app.js` lama setelah server di-restart.
+- Uji XSS perender markdown ada di `tests/js/md_check.mjs` (dijalankan lewat
+  `tests/test_frontend.py`, butuh Node). Semua keluaran `md()` harus lolos
+  daftar tag yang diizinkan.
 
 ## Konvensi kode
 

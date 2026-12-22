@@ -258,7 +258,7 @@ def _safe_path(conv_id: str, path: str) -> Path:
     root = (SANDBOX_DIR / conv_id).resolve()
     root.mkdir(parents=True, exist_ok=True)
     target = (root / path.lstrip("/")).resolve()
-    if not str(target).startswith(str(root)):
+    if not target.is_relative_to(root):
         raise ValueError("path di luar sandbox")
     return target
 

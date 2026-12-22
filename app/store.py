@@ -195,6 +195,20 @@ def memory_set(key: str, value: str) -> None:
         )
 
 
+def list_memories(limit: int = 200) -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT key, value, updated_at FROM memories ORDER BY updated_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def delete_memory(key: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM memories WHERE key = ?", (key,))
+
+
 def memory_search(query: str, limit: int = 8) -> list[dict[str, Any]]:
     like = f"%{query.strip()}%"
     with connect() as conn:

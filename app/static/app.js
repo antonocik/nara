@@ -227,6 +227,10 @@ function md(src) {
 }
 
 /* ------------------------------------------------------------------ sidebar */
+function modelLabel(id) {
+  return state.models.find((m) => m.id === id)?.label || id || "model";
+}
+
 function renderModes() {
   const wrap = $("#modeList");
   wrap.innerHTML = "";
@@ -251,7 +255,7 @@ function renderModels() {
     .join("");
   select.addEventListener("change", () => {
     state.model = select.value;
-    $("#modelChip").textContent = state.models.find((m) => m.id === state.model)?.label || state.model;
+    $("#modelChip").textContent = modelLabel(state.model);
     localStorage.nara_model = state.model;
   });
 }
@@ -356,7 +360,7 @@ function renderMessage(msg) {
   wrapper.innerHTML = `
     <div class="avatar">N</div>
     <div class="body">
-      <div class="meta">NARA · ${esc((msg.meta && msg.meta.model) || "model")}</div>
+      <div class="meta">NARA · ${esc(modelLabel(msg.meta && msg.meta.model))}</div>
       <div class="steps"></div>
       <div class="md">${md(msg.content)}</div>
       <div class="actions">
@@ -522,8 +526,8 @@ async function send() {
     }
   } finally {
     if (frame) cancelAnimationFrame(frame);
-    mdEl.innerHTML = md(buffer || "_(kosong)_");
-    shell.querySelector(".meta").innerHTML = `NARA · ${esc(state.model || "model")}`;
+    mdEl.innerHTML = md(buffer || "_Dihentikan sebelum jawaban selesai._");
+    shell.querySelector(".meta").innerHTML = `NARA · ${esc(modelLabel(state.model))}`;
     actions.classList.remove("hidden");
     actions.querySelector(".copy").addEventListener("click", () => copyText(buffer));
     if (thinkEl.classList.contains("hidden")) thinkEl.remove();
@@ -647,6 +651,7 @@ async function uploadFile(file) {
     });
     state.conv = conv;
     localStorage.nara_conv = conv.id;
+    refreshConversations();
   }
   const form = new FormData();
   form.append("file", file);
@@ -716,7 +721,7 @@ async function boot() {
   renderModes();
   renderModels();
   renderConversations(data.conversations);
-  $("#modelChip").textContent = data.models.find((m) => m.id === state.model)?.label || state.model;
+  $("#modelChip").textContent = modelLabel(state.model);
   setMode(localStorage.nara_mode || "general");
   checkHealth();
 

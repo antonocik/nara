@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -16,23 +17,35 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, models, store
+from . import agent, models, store, tools
 from .config import DB_PATH, DEFAULT_MODEL, SANDBOX_DIR, STATIC_DIR, llm_credentials
 from .modes import get_mode, modes_payload
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("nara")
 
-app = FastAPI(title="NARA - Multi-Function AI Agent", docs_url=None, redoc_url=None)
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-
-
-@app.on_event("startup")
-async def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     store.init_db()
     log.info("database ready at %s", DB_PATH)
+    yield
+
+
+app = FastAPI(
+    title="NARA - Multi-Function AI Agent", docs_url=None, redoc_url=None, lifespan=lifespan
+)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def revalidate_assets(request: Request, call_next):
+    """Serve fresh JS/CSS after a restart instead of a stale browser copy."""
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 
 # ------------------------------------------------------------------ utilities
@@ -112,17 +125,42 @@ async def health() -> dict[str, Any]:
         return {"status": "degraded", "llm": str(exc)}
 
 
+def app_meta() -> dict[str, Any]:
+    return {
+        "name": "NARA",
+        "tagline": "Satu agen, banyak kemampuan",
+        "modes": len(modes_payload()),
+        "tools": len(tools.TOOLS),
+    }
+
+
+@app.get("/api/app")
+async def app_info() -> dict[str, Any]:
+    return app_meta()
+
+
 @app.get("/api/bootstrap")
 async def bootstrap() -> dict[str, Any]:
     catalog = await models.fetch_models()
     default = DEFAULT_MODEL if any(m["id"] == DEFAULT_MODEL for m in catalog) else catalog[0]["id"]
     return {
-        "app": {"name": "NARA", "tagline": "Satu agen, banyak kemampuan"},
+        "app": app_meta(),
         "modes": modes_payload(),
         "models": catalog,
         "default_model": default,
         "conversations": store.list_conversations(),
     }
+
+
+@app.get("/api/memories")
+async def memories() -> dict[str, Any]:
+    return {"memories": store.list_memories()}
+
+
+@app.delete("/api/memories/{key}")
+async def remove_memory(key: str) -> dict[str, Any]:
+    store.delete_memory(key)
+    return {"deleted": key}
 
 
 @app.post("/api/models/refresh")
@@ -243,6 +281,7 @@ async def chat(payload: ChatIn) -> StreamingResponse:
         collected: list[str] = []
         steps: list[dict[str, Any]] = []
         error: str | None = None
+        stopped = False
         started = time.time()
         yield sse("start", {"conversation_id": conv_id, "mode": mode.id, "model": model})
         try:
@@ -256,27 +295,30 @@ async def chat(payload: ChatIn) -> StreamingResponse:
                     collected = [event["content"]] if event["content"] else collected
                 yield sse(event["type"], event)
         except asyncio.CancelledError:
+            stopped = True
             raise
         except Exception as exc:  # noqa: BLE001
             raw_error = f"{type(exc).__name__}: {exc}"
             log.exception("chat failed")
             error = friendly_error(raw_error)
             yield sse("error", {"message": error})
-
-        answer = "".join(collected).strip()
-        if answer or error:
-            store.add_message(
-                conv_id,
-                "assistant",
-                answer or f"⚠️ {error}",
-                {
-                    "steps": steps,
-                    "model": model,
-                    "mode": mode.id,
-                    "ms": int((time.time() - started) * 1000),
-                    "error": error,
-                },
-            )
+        finally:
+            # A client that stops mid-answer still gets the partial text saved.
+            answer = "".join(collected).strip()
+            if answer or error:
+                store.add_message(
+                    conv_id,
+                    "assistant",
+                    answer or f"⚠️ {error}",
+                    {
+                        "steps": steps,
+                        "model": model,
+                        "mode": mode.id,
+                        "ms": int((time.time() - started) * 1000),
+                        "error": error,
+                        "stopped": stopped,
+                    },
+                )
         yield sse("done", {"ms": int((time.time() - started) * 1000)})
 
     return StreamingResponse(
