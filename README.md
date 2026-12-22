@@ -23,6 +23,23 @@ proses FastAPI dengan antarmuka web satu halaman.
   jawaban dirender sebagai Markdown (tabel, kode, tautan).
 - **UI gelap satu halaman** — tanpa framework, tanpa build step.
 
+## Hosting UI di GitHub Pages
+
+UI-nya statis, jadi bisa dilayani GitHub Pages sementara otaknya tetap di
+server lain:
+
+```bash
+python scripts/build_pages.py --api https://<host-backend>
+```
+
+Perintah itu menyalin `app/static/` ke `docs/`, menambah `config.js`
+(`window.NARA_API`) dan `.nojekyll`. Pages disetel ke branch `main`, folder
+`/docs`. API mengizinkan lintas origin (`NARA_ALLOWED_ORIGINS`, default `*`).
+
+Kalau URL backend sudah mati, halaman menampilkan kolom "URL backend" berisi
+tombol Simpan (disimpan di `localStorage.nara_api`), jadi situs tetap bisa
+dipakai tanpa build ulang. Bisa juga lewat query: `?api=https://host-backend`.
+
 ## Menjalankan
 
 ```bash

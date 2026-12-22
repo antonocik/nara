@@ -20,6 +20,13 @@ HOST = os.getenv("APP_HOST", "0.0.0.0")
 PORT = int(os.getenv("APP_PORT", "12000"))
 
 DEFAULT_MODEL = os.getenv("LLM_MODEL", "openhands_Default")
+
+# The UI can be hosted elsewhere (GitHub Pages), so the API answers cross-origin.
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("NARA_ALLOWED_ORIGINS", "*").split(",")
+    if origin.strip()
+]
 REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 MAX_AGENT_STEPS = int(os.getenv("AGENT_MAX_STEPS", "4"))
 

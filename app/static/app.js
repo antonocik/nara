@@ -78,8 +78,16 @@ function toast(message) {
   el._t = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+/* GitHub Pages serves the UI without the FastAPI backend, so the backend URL
+   is configurable: ?api=..., window.NARA_API from config.js, or the value the
+   user saves in the offline banner. */
+const apiParam = new URLSearchParams(location.search).get("api");
+if (apiParam) localStorage.nara_api = apiParam.replace(/\/+$/, "");
+const API_BASE = String(localStorage.nara_api || window.NARA_API || "").replace(/\/+$/, "");
+const apiUrl = (path) => (/^https?:\/\//.test(path) ? path : `${API_BASE}${path}`);
+
 async function api(path, options = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     cache: "no-store",
     headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
     ...options,
@@ -821,7 +829,15 @@ async function bootWithRetry() {
     }
   }
   $("#offline").classList.remove("hidden");
+  $("#apiInput").value = API_BASE;
   $("#retryBoot").addEventListener("click", () => location.reload());
+  $("#saveApi").addEventListener("click", () => {
+    let url = $("#apiInput").value.trim().replace(/\/+$/, "");
+    if (!url) return toast("Isi URL backend dulu");
+    if (!/^https?:\/\//.test(url)) url = `https://${url}`;
+    localStorage.nara_api = url;
+    location.reload();
+  });
   toast(`Gagal memuat: ${lastError?.message || "backend tidak menjawab"}`);
 }
 

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>NARA · Agen AI Multifungsi</title>
+<meta name="description" content="Satu agen AI untuk riset, coding, analisis data, dokumen, dan penulisan." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236d7cff'/%3E%3Cstop offset='1' stop-color='%2338d6c4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M9 23V9l14 14V9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./styles.css?v=3" />
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">N</div>
+      <div class="brand-text">
+        <strong>NARA</strong>
+        <span>agen ai multifungsi</span>
+      </div>
+    </div>
+
+    <button id="newChat" class="new-chat">
+      <span class="plus">+</span> Percakapan baru
+    </button>
+
+    <div class="section-label">Kemampuan</div>
+    <nav id="modeList" class="modes" aria-label="Mode agen"></nav>
+
+    <div class="section-label history-label">Riwayat <span id="historyCount"></span></div>
+    <div id="convList" class="conv-list"></div>
+
+    <div class="sidebar-foot">
+      <label class="field">
+        <span>Model</span>
+        <div class="model-row">
+          <select id="modelSelect"></select>
+          <button id="refreshModels" class="icon-btn small" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+          </button>
+        </div>
+      </label>
+      <div id="llmStatus" class="status"><i></i> memeriksa…</div>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim"></div>
+
+  <main class="main">
+    <div id="offline" class="offline hidden" role="alert">
+      <span>Backend tidak menjawab.</span>
+      <input id="apiInput" type="url" placeholder="https://backend-nara.example" aria-label="URL backend" />
+      <button id="saveApi" type="button">Simpan</button>
+      <button id="retryBoot" type="button">Coba lagi</button>
+    </div>
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn only-mobile" aria-label="Buka menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="topbar-title">
+        <span id="modeIcon" class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/></svg></span>
+        <div class="topbar-text">
+          <h1 id="modeLabel">Asisten Umum</h1>
+          <p id="modeTagline">Serba bisa: riset, hitung, tulis kode, analisis, ingat fakta.</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="modelChip" class="chip">default</span>
+        <span id="toolChip" class="chip ghost">10 alat</span>
+      </div>
+    </header>
+
+    <section id="thread" class="thread" aria-live="polite"></section>
+
+    <div id="empty" class="empty">
+      <div class="orb"></div>
+      <h2>Satu agen, banyak kemampuan</h2>
+      <p>Riset web, jalankan kode, analisis data, baca dokumen, dan menulis — semuanya dalam satu percakapan.</p>
+      <div id="starters" class="starters"></div>
+    </div>
+
+    <footer class="composer-wrap">
+      <div id="docTray" class="doc-tray"></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <button type="button" id="attachBtn" class="icon-btn" title="Lampirkan dokumen (PDF, DOCX, XLSX, CSV, teks)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.4 3.4 0 014.8 4.8L10 17.3a1.8 1.8 0 01-2.6-2.6l7.4-7.4"/></svg></button>
+        <input type="file" id="fileInput" hidden accept=".pdf,.docx,.doc,.txt,.md,.csv,.tsv,.json,.xlsx,.xls,.py,.js,.ts,.html,.css,.log,.yaml,.yml" />
+        <textarea id="input" rows="1" placeholder="Tanya apa saja… (mis. riset harga laptop 15 juta terbaru)" enterkeyhint="send"></textarea>
+        <button id="sendBtn" type="submit" class="send-btn" title="Kirim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><path d="M4 12l16-8-6 16-3.2-6.8L4 12z"/></svg></button>
+        <button id="stopBtn" type="button" class="send-btn stop hidden" title="Hentikan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+      </form>
+      <div class="composer-hint">Enter kirim · Shift+Enter baris baru · NARA bisa keliru, verifikasi info penting.</div>
+    </footer>
+  </main>
+</div>
+<div id="toast" class="toast"></div>
+<script src="config.js"></script>
+  <script src="./app.js?v=3"></script>
+</body>
+</html>

@@ -13,12 +13,20 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import agent, models, store, tools
-from .config import DB_PATH, DEFAULT_MODEL, SANDBOX_DIR, STATIC_DIR, llm_credentials
+from .config import (
+    ALLOWED_ORIGINS,
+    DB_PATH,
+    DEFAULT_MODEL,
+    SANDBOX_DIR,
+    STATIC_DIR,
+    llm_credentials,
+)
 from .modes import get_mode, modes_payload
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -33,6 +41,13 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="NARA - Multi-Function AI Agent", docs_url=None, redoc_url=None, lifespan=lifespan
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Type"],
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
