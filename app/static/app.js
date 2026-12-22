@@ -59,6 +59,7 @@ const TOOL_ICONS = {
 const state = {
   modes: [],
   models: [],
+  defaultModel: null,
   conv: null,
   messages: [],
   docs: [],
@@ -98,6 +99,22 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* ------------------------------------------------------------ markdown (md) */
+const MEDIA_KINDS = {
+  gif: "img", png: "img", jpg: "img", jpeg: "img", webp: "img", svg: "img",
+  mp4: "video", webm: "video", mov: "video",
+  mp3: "audio", wav: "audio", ogg: "audio",
+};
+
+function artifact(url, label) {
+  const ext = (url.split(".").pop() || "").toLowerCase();
+  const kind = MEDIA_KINDS[ext];
+  const caption = `<figcaption>${esc(label || url)}</figcaption>`;
+  if (kind === "img") return `<figure class="artifact"><img src="${url}" alt="${esc(label || "")}" loading="lazy">${caption}</figure>`;
+  if (kind === "video") return `<figure class="artifact"><video src="${url}" controls playsinline loop></video>${caption}</figure>`;
+  if (kind === "audio") return `<figure class="artifact"><audio src="${url}" controls></audio>${caption}</figure>`;
+  return `<a href="${url}" target="_blank" rel="noopener" download>${esc(label || url)}</a>`;
+}
+
 function inline(text) {
   const codes = [];
   let out = text.replace(/`([^`\n]+)`/g, (_, code) => {
@@ -105,6 +122,8 @@ function inline(text) {
     return `\u0001${codes.length - 1}\u0001`;
   });
   out = out
+    .replace(/!?\[([^\]]*)\]\(\/api\/files\/([^)\s]+)\)/g, (_, label, path) => artifact(`/api/files/${path}`, label))
+    .replace(/(^|[\s(])(\/api\/files\/[^\s<)]+)/g, (_, pre, url) => `${pre}<a href="${url}" target="_blank" rel="noopener" download>${url}</a>`)
     .replace(/!\[([^\]]*)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>')
@@ -246,14 +265,43 @@ function renderModes() {
 
 function renderModels() {
   const select = $("#modelSelect");
+  const chosen = state.models.find((m) => m.id === state.model);
+  if (chosen && chosen.available === false) {
+    const fallback = state.defaultModel;
+    if (fallback && fallback !== state.model) {
+      state.model = fallback;
+      localStorage.nara_model = fallback;
+      toast(`Model ${chosen.label} belum aktif di runtime — memakai ${labelOf(fallback)}`);
+    }
+  }
   select.innerHTML = state.models
-    .map((m) => `<option value="${esc(m.id)}"${m.id === state.model ? " selected" : ""}>${esc(m.label)}</option>`)
+    .map((m) => {
+      const off = m.available === false;
+      const label = off ? `${m.label} · belum aktif` : m.label;
+      return `<option value="${esc(m.id)}"${m.id === state.model ? " selected" : ""}${off ? " disabled" : ""}>${esc(label)}</option>`;
+    })
     .join("");
-  select.addEventListener("change", () => {
+  $("#modelChip").textContent = labelOf(state.model);
+  select.onchange = () => {
     state.model = select.value;
-    $("#modelChip").textContent = state.models.find((m) => m.id === state.model)?.label || state.model;
+    $("#modelChip").textContent = labelOf(state.model);
     localStorage.nara_model = state.model;
-  });
+  };
+}
+
+function labelOf(id) {
+  return state.models.find((m) => m.id === id)?.label || id;
+}
+
+async function refreshModels() {
+  try {
+    const data = await api("/api/models");
+    state.models = data.models;
+    state.defaultModel = data.default_model;
+    renderModels();
+  } catch (_) {
+    /* keep the last known list */
+  }
 }
 
 function renderConversations(list) {
@@ -707,6 +755,7 @@ async function boot() {
   const data = await api("/api/bootstrap");
   state.modes = data.modes;
   state.models = data.models;
+  state.defaultModel = data.default_model;
   state.model = localStorage.nara_model && data.models.some((m) => m.id === localStorage.nara_model)
     ? localStorage.nara_model
     : data.default_model;
@@ -715,9 +764,11 @@ async function boot() {
   renderModes();
   renderModels();
   renderConversations(data.conversations);
-  $("#modelChip").textContent = data.models.find((m) => m.id === state.model)?.label || state.model;
+  $("#modelChip").textContent = labelOf(state.model);
   setMode(localStorage.nara_mode || "general");
   checkHealth();
+  setTimeout(refreshModels, 20000);
+  setTimeout(refreshModels, 60000);
 
   const last = localStorage.nara_conv;
   if (last) {

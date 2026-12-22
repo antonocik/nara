@@ -6,6 +6,7 @@ import asyncio
 import io
 import json
 import logging
+import os
 import re
 import time
 from pathlib import Path
@@ -29,12 +30,15 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MODEL_CACHE: dict[str, Any] = {"items": [], "ts": 0.0}
+MODEL_PROBE: dict[str, bool] = {}
+PROBE_TIMEOUT = float(os.getenv("MODEL_PROBE_TIMEOUT", "25"))
 
 
 @app.on_event("startup")
 async def _startup() -> None:
     store.init_db()
     log.info("database ready at %s", DB_PATH)
+    asyncio.create_task(_probe_models_foreground())
 
 
 # ------------------------------------------------------------------ utilities
@@ -120,6 +124,60 @@ async def fetch_models() -> list[dict[str, str]]:
     return items
 
 
+async def _probe_model(client: httpx.AsyncClient, model_id: str) -> bool:
+    """Ask the runtime for one token so we know the model can actually answer."""
+    base, key = llm_credentials()
+    try:
+        resp = await client.post(
+            f"{base}/chat/completions",
+            headers={
+                "Content-Type": "application/json",
+                "X-Session-API-Key": key,
+                "Authorization": f"Bearer {key}",
+            },
+            json={"model": model_id, "messages": [{"role": "user", "content": "ping"}]},
+        )
+        return resp.status_code == 200 and bool(resp.json().get("choices"))
+    except Exception:  # noqa: BLE001 - unreachable model is simply unavailable
+        return False
+
+
+async def _probe_models_foreground() -> None:
+    """Mark which models the runtime can serve, so the picker never offers a dead one."""
+    try:
+        items = await fetch_models()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("model probe skipped: %s", exc)
+        return
+    semaphore = asyncio.Semaphore(3)
+    async with httpx.AsyncClient(timeout=PROBE_TIMEOUT) as client:
+
+        async def run(model_id: str) -> None:
+            async with semaphore:
+                MODEL_PROBE[model_id] = await _probe_model(client, model_id)
+
+        await asyncio.gather(*(run(item["id"]) for item in items))
+    available = [mid for mid, ok in MODEL_PROBE.items() if ok]
+    log.info("model probe done: %s aktif dari %s", len(available), len(MODEL_PROBE))
+
+
+def models_payload(items: list[dict[str, str]]) -> list[dict[str, Any]]:
+    return [
+        {**item, "available": MODEL_PROBE.get(item["id"])}
+        for item in items
+    ]
+
+
+def usable_model(requested: str | None) -> tuple[str, str | None]:
+    """Fall back to the default model when the requested one is known to be dead."""
+    model = requested or DEFAULT_MODEL
+    if model == DEFAULT_MODEL:
+        return model, None
+    if MODEL_PROBE.get(model) is False:
+        return DEFAULT_MODEL, model
+    return model, None
+
+
 # --------------------------------------------------------------------- routes
 @app.get("/")
 async def index() -> FileResponse:
@@ -135,9 +193,16 @@ async def health() -> dict[str, Any]:
         return {"status": "degraded", "llm": str(exc)}
 
 
+@app.get("/api/models")
+async def models() -> dict[str, Any]:
+    items = await fetch_models()
+    return {"models": models_payload(items), "default_model": DEFAULT_MODEL}
+
+
 @app.get("/api/bootstrap")
 async def bootstrap() -> dict[str, Any]:
-    models = await fetch_models()
+    items = await fetch_models()
+    models = models_payload(items)
     return {
         "app": {"name": "NARA", "tagline": "Satu agen, banyak kemampuan"},
         "modes": modes_payload(),
@@ -224,6 +289,16 @@ async def upload(request: Request, file: UploadFile = File(...)) -> dict[str, An
     return {"id": doc["id"], "filename": doc["filename"], "chars": doc["chars"], "path": safe_name}
 
 
+@app.get("/api/files/{conv_id}/{name:path}")
+async def sandbox_file(conv_id: str, name: str) -> FileResponse:
+    """Serve files the agent produced in its sandbox (charts, GIF/MP4 animations, CSV)."""
+    root = (SANDBOX_DIR / conv_id).resolve()
+    target = (root / name).resolve()
+    if not str(target).startswith(str(root)) or not target.is_file():
+        raise HTTPException(404, "Berkas tidak ditemukan")
+    return FileResponse(target, filename=target.name)
+
+
 @app.delete("/api/documents/{doc_id}")
 async def remove_document(doc_id: str) -> dict[str, Any]:
     store.delete_document(doc_id)
@@ -247,7 +322,7 @@ async def chat(payload: ChatIn) -> StreamingResponse:
         raise HTTPException(400, "Pesan kosong")
 
     mode = get_mode(payload.mode or conv["mode"])
-    model = payload.model or DEFAULT_MODEL
+    model, replaced = usable_model(payload.model)
     conv_id = conv["id"]
 
     store.add_message(conv_id, "user", payload.message, {"docs": payload.doc_ids})
@@ -262,6 +337,11 @@ async def chat(payload: ChatIn) -> StreamingResponse:
         error: str | None = None
         started = time.time()
         yield sse("start", {"conversation_id": conv_id, "mode": mode.id, "model": model})
+        if replaced:
+            yield sse(
+                "status",
+                {"message": f"Model {replaced} belum aktif di runtime — memakai {model}."},
+            )
         try:
             async for event in agent.run_agent(
                 conv_id, mode, model, payload.message, payload.doc_ids

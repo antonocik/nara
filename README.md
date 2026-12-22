@@ -21,6 +21,12 @@ proses FastAPI dengan antarmuka web satu halaman.
   tersimpan di SQLite (`data/app.db`).
 - **Streaming SSE** — token mengalir real-time, kartu alat muncul saat dieksekusi,
   jawaban dirender sebagai Markdown (tabel, kode, tautan).
+- **Berkas hasil agen bisa diunduh** — grafik, CSV, GIF, atau MP4 yang dibuat agen di
+  sandbox tampil langsung di chat (pemutar video/gambar) dan bisa diunduh lewat
+  `/api/files/<id_percakapan>/<nama_berkas>`.
+- **Pemilih model jujur** — saat start, NARA menguji tiap model sekali. Model yang tidak
+  bisa menjawab ditandai "belum aktif" dan tidak bisa dipilih; kalau tetap terpilih,
+  permintaan otomatis dialihkan ke model default dengan pemberitahuan.
 - **UI gelap satu halaman** — tanpa framework, tanpa build step.
 
 ## Menjalankan
@@ -77,6 +83,8 @@ dukungan riwayat di sisi endpoint.
 | Metode | Path | Keterangan |
 | --- | --- | --- |
 | `GET` | `/api/health` | Status server + kesiapan LLM |
+| `GET` | `/api/models` | Daftar model + status `available` hasil uji runtime |
+| `GET` | `/api/files/{conv_id}/{nama}` | Unduh berkas hasil kerja agen (sandbox) |
 | `GET` | `/api/bootstrap` | Mode, model, percakapan, memori |
 | `GET` | `/api/app` | Metadata aplikasi |
 | `GET` | `/api/conversations` | Daftar percakapan |
@@ -102,6 +110,9 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
 - `python` dan operasi file berjalan di `data/sandbox/<conversation_id>` dengan
   timeout 30 detik; tidak ada akses jaringan khusus dari sandbox.
 - Alat dibatasi per mode — mode Penerjemah, misalnya, tidak bisa menjalankan kode.
+- Sandbox punya Pillow, numpy, dan imageio + imageio-ffmpeg, jadi agen bisa membuat GIF/MP4
+  sendiri secara prosedural (bukan model video). Berkasnya hanya bisa diakses lewat
+  `/api/files/<id_percakapan>/...` dan tidak bisa keluar dari direktori sandbox.
 - Runtime membatasi satu langkah LLM maksimal 120 detik. Jika terlampaui, NARA
   mencoba sekali lagi lalu memberi pesan yang jelas ke pengguna.
 - Hanya model yang aktif di runtime yang bisa dipakai; model lain akan

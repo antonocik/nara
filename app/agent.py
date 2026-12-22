@@ -16,6 +16,25 @@ from . import store, tools
 from .config import MAX_AGENT_STEPS, REQUEST_TIMEOUT, llm_credentials
 from .modes import Mode
 
+UNHELPFUL_MARKERS = (
+    "(sandbox kosong)",
+    "Tidak ada hasil",
+    "Tidak ada memori yang cocok",
+    "File tidak ditemukan",
+    "(tidak ada output)",
+)
+
+
+def _dead_end_hint(output: str) -> str:
+    """Stop the model from repeating a tool that already returned nothing useful."""
+    if not any(marker in output for marker in UNHELPFUL_MARKERS):
+        return ""
+    return (
+        "\n\nCatatan sistem: hasil di atas tidak menambah informasi. Jangan memanggil alat "
+        "serupa lagi — jawab pengguna sekarang, atau jelaskan keterbatasan dan tawarkan alternatif."
+    )
+
+
 TOOL_BLOCK_RE = re.compile(r"```(?:tool|json)?\s*(\{.*?\})\s*```", re.S)
 BARE_JSON_RE = re.compile(r'\{\s*"tool"\s*:\s*"[^"]+"\s*,.*?\}', re.S)
 
@@ -49,6 +68,19 @@ STYLE = """
 - Sebutkan sumber (URL) saat memakai hasil pencarian web.
 """
 
+CAPABILITIES = """
+## Batas kemampuan
+- Kamu tidak punya model gambar/video/audio. Jangan menjanjikan "membuat video" dari model.
+- Tapi kamu BISA membuat animasi, diagram, atau grafik secara programatik: tulis skrip
+  Python lalu jalankan dengan alat `python`. Tersedia PIL/Pillow, numpy, dan imageio +
+  imageio-ffmpeg, jadi kamu bisa menghasilkan `.gif`, `.mp4`, `.png`, atau `.csv`.
+  Berkas baru otomatis muncul di hasil alat dengan tautan unduh
+  `/api/files/<id_percakapan>/<nama_berkas>`.
+- Untuk permintaan video: tawarkan animasi GIF dari frame yang kamu gambar sendiri, atau
+  storyboard + skrip. Setelah berkas jadi, berikan tautan unduhnya dengan Markdown.
+- Jangan pernah mengarang tautan berkas. Pakai tautan yang benar-benar dilaporkan alat.
+"""
+
 
 class LLMError(RuntimeError):
     pass
@@ -77,6 +109,7 @@ def build_system_prompt(
             + ". Jawab berdasarkan isi dokumen berikut.\n"
             + docs
         )
+    parts.append(CAPABILITIES)
     parts.append(STYLE)
     return "\n".join(parts)
 
@@ -402,7 +435,9 @@ async def run_agent(
         steps.append(
             {"tool": tool_name, "args": args, "output": output[:2000], "ms": elapsed, "step": step}
         )
-        observations.append(f"{tool_name}({json.dumps(args, ensure_ascii=False)}) →\n{output}")
+        observations.append(
+            f"{tool_name}({json.dumps(args, ensure_ascii=False)}) →\n{output}" + _dead_end_hint(output)
+        )
         yield {"type": "replace", "content": strip_tool_blocks(raw).strip()}
         yield {"type": "tool_result", "tool": tool_name, "output": output, "ms": elapsed, "step": step}
 

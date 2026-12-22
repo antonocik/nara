@@ -47,6 +47,16 @@ Mojeek/DDG langsung sering diblokir. Bila hasil kosong, `web_search` mengulang
 dengan kueri yang disederhanakan (`_simplify`). Snippet diambil dari tautan
 kedua pada blok hasil — tautan pertama adalah judul.
 
+## Model & berkas hasil agen
+
+- `main._probe_models_foreground()` menguji setiap model sekali saat startup (~60 detik,
+  22 model) lalu mengisi `MODEL_PROBE`. `/api/models` dan `/api/bootstrap` menyertakan
+  `available`; `usable_model()` mengalihkan model mati ke `DEFAULT_MODEL`.
+- Sandbox punya Pillow, numpy, imageio + imageio-ffmpeg (tanpa ffmpeg di PATH — imageio
+  membawa binernya sendiri), jadi `.gif` dan `.mp4` bisa dibuat. `tools.run_python`
+  melaporkan berkas baru + tautan `/api/files/<conv>/<nama>`; frontend merendernya sebagai
+  `<img>`/`<video>`/`<audio>` lewat `artifact()` di `app.js`.
+
 ## Konvensi kode
 
 - Python 3.13, tanpa framework selain FastAPI/httpx; frontend tanpa build step.

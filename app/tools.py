@@ -224,9 +224,30 @@ def calculator(expression: str) -> str:
 
 
 # ----------------------------------------------------------------- python exec
+def _sandbox_files(conv_id: str) -> set[str]:
+    root = SANDBOX_DIR / conv_id
+    if not root.exists():
+        return set()
+    return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+
+
+def _describe_artifacts(conv_id: str, before: set[str]) -> str:
+    root = SANDBOX_DIR / conv_id
+    created = sorted(_sandbox_files(conv_id) - before)
+    if not created:
+        return ""
+    lines = ["Berkas baru di sandbox (bisa diunduh pengguna):"]
+    for name in created:
+        size = (root / name).stat().st_size
+        human = f"{size / 1024:.0f} KB" if size >= 1024 else f"{size} B"
+        lines.append(f"- {name} ({human}) → /api/files/{conv_id}/{name}")
+    return "\n".join(lines)
+
+
 def run_python(code: str, conv_id: str) -> str:
     sandbox = SANDBOX_DIR / conv_id
     sandbox.mkdir(parents=True, exist_ok=True)
+    before = _sandbox_files(conv_id)
     script = sandbox / f"_run_{datetime.now().strftime('%H%M%S%f')}.py"
     script.write_text(textwrap.dedent(code), encoding="utf-8")
     try:
@@ -250,6 +271,9 @@ def run_python(code: str, conv_id: str) -> str:
         out.append("(tidak ada output)")
     if proc.returncode != 0:
         out.insert(0, f"Exit code {proc.returncode}")
+    artifacts = _describe_artifacts(conv_id, before)
+    if artifacts:
+        out.append(artifacts)
     return _clip("\n".join(out))
 
 
