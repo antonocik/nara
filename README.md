@@ -116,7 +116,17 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
   kuncinya tidak punya akses ke modelnya akan membalas `500`. Karena itu tiap
   profil diuji lebih dulu (ping 1 token, tanpa menjalankan agen) dan yang gagal
   disembunyikan. Model default adalah model gratis bawaan runtime
-  (`deepseek-v4.1-flash`).
+  (`deepseek-v4.1-flash`), dan pilihan kedua yang juga gratis adalah
+  `deepseek-v4-flash`. Akun runtime ini hanya punya akses ke dua model itu;
+  profil lain (Claude, GPT, Gemini, Qwen, dan seterusnya) ditolak provider
+  dengan `team_model_access_denied` sehingga tidak muncul di panel.
+
+  Untuk menambah model gratis lain, buat profil di runtime lalu segarkan
+  katalog:
+
+  ```bash
+  curl -s -X POST localhost:12000/api/models/refresh
+  ```
 - Kalau model yang dipilih ternyata ditolak provider (403/404), NARA otomatis
   pindah ke model default dan memberi tahu pengguna lewat status, bukan gagal.
 

@@ -224,3 +224,24 @@ def test_memory_tool_visible_through_api(api: httpx.Client) -> None:
     rows = api.get("/api/memories").json()["memories"]
     assert any(r["key"] == "kota_asal" and r["value"] == "Bandung" for r in rows)
     api.delete("/api/memories/kota_asal")
+
+
+@LLM
+def test_every_listed_model_answers(api: httpx.Client) -> None:
+    """The picker must never offer a model that fails on the first message."""
+    listed = api.get("/api/bootstrap").json()["models"]
+    assert listed, "katalog model kosong"
+    for model in listed:
+        conv = api.post("/api/conversations", json={"mode": "general"}).json()
+        try:
+            with httpx.Client(base_url=BASE, timeout=180) as client:
+                with client.stream(
+                    "POST", "/api/chat",
+                    json={"conversation_id": conv["id"], "message": "Balas satu kata: siap",
+                          "mode": "general", "model": model["id"]},
+                ) as resp:
+                    events = [line for line in resp.iter_lines() if line.startswith("event:")]
+            assert "event: error" not in events, f"{model['id']} gagal: {events[-3:]}"
+            assert "event: final" in events, f"{model['id']} tidak menyelesaikan jawaban"
+        finally:
+            api.delete(f"/api/conversations/{conv['id']}")
