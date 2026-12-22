@@ -92,6 +92,24 @@ Nama profil menjadi id model dengan awalan `openhands_`, jadi beri nama
 Profil lama yang kuncinya kedaluwarsa dibiarkan ada; preflight yang
 menyembunyikannya dari panel.
 
+## Dua port
+
+Sandbox mengekspos dua host: `work-1` → port 12000 dan `work-2` → port 12001.
+Jalankan instance di keduanya supaya kedua URL hidup:
+
+```bash
+./run.sh                       # 12000
+APP_PORT=12001 ./run.sh &      # 12001
+```
+
+SQLite memakai WAL dan `timeout=5` sehingga dua proses boleh berbagi
+`data/nara.db`. Kalau hanya 12000 yang hidup, work-2 membalas 502 dan browser
+menampilkan "Failed to fetch".
+
+Di UI, tombol ↻ di samping pilihan Model memanggil `POST /api/models/refresh`;
+kalau katalog kosong, halaman mencoba refresh sendiri sekali dan menampilkan
+spanduk "Backend tidak menjawab" saat backend benar-benar mati.
+
 ## Pencarian web
 
 DuckDuckGo HTML diakses lewat proxy pembaca `https://r.jina.ai/` karena
