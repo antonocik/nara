@@ -23,6 +23,10 @@ DEFAULT_MODEL = os.getenv("LLM_MODEL", "openhands_Default")
 REQUEST_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
 MAX_AGENT_STEPS = int(os.getenv("AGENT_MAX_STEPS", "4"))
 
+MODEL_CACHE_TTL = float(os.getenv("MODEL_CACHE_TTL", "21600"))
+MODEL_PREFLIGHT = os.getenv("MODEL_PREFLIGHT", "1").lower() not in ("0", "false", "no")
+PREFLIGHT_TIMEOUT = float(os.getenv("MODEL_PREFLIGHT_TIMEOUT", "30"))
+
 SESSION_HEADER = "X-Session-API-Key"
 
 _KEY_CACHE: dict[str, object] = {"key": None, "expires": 0.0}
