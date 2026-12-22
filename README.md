@@ -29,6 +29,21 @@ proses FastAPI dengan antarmuka web satu halaman.
   permintaan otomatis dialihkan ke model default dengan pemberitahuan.
 - **UI gelap satu halaman** — tanpa framework, tanpa build step.
 
+## Versi GitHub Pages
+
+UI NARA statis, jadi bisa dilayani GitHub Pages; otaknya tetap berjalan di server sendiri.
+
+```bash
+python scripts/build_pages.py --api https://server-anda.example.com
+```
+
+Skrip ini menyalin `app/static` ke `docs/`, menulis `docs/config.js` berisi
+`window.NARA_API`, dan menambah `.nojekyll`. Pages disetel ke branch `nara-app`, folder
+`/docs` → https://antonocik.github.io/nara/. Backend harus mengizinkan origin Pages
+(`ALLOWED_ORIGINS` atau `ALLOWED_ORIGIN_REGEX`), dan URL backend harus hidup — kalau
+server mati, halaman tetap terbuka tapi status di sidebar berubah jadi "backend tidak
+terjangkau".
+
 ## Menjalankan
 
 ```bash
