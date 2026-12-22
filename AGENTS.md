@@ -1,0 +1,57 @@
+# AGENTS.md
+
+Catatan kerja untuk agen yang melanjutkan proyek ini.
+
+## Menjalankan & memverifikasi
+
+```bash
+pip install -r requirements.txt
+./run.sh                                     # port 12000
+curl -s localhost:12000/api/health
+```
+
+Verifikasi alur chat (SSE) tanpa browser:
+
+```bash
+CID=$(curl -s -X POST localhost:12000/api/conversations -H 'Content-Type: application/json' \
+  -d '{"mode":"general"}' | python -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
+  -d "{\"conversation_id\":\"$CID\",\"message\":\"Hitung 4839*291 dengan kalkulator\",\"mode\":\"general\"}"
+```
+
+Tidak ada test suite; verifikasi dilakukan lewat endpoint nyata seperti di atas.
+
+Lingkungan runtime bisa di-reset: `~/.local/lib/python3.13/site-packages` hilang dan
+proses uvicorn ikut mati. `./run.sh` sudah memasang ulang dependensi bila perlu;
+setelah reset, jalankan ulang `./run.sh` dan cek `/api/health`.
+
+## Endpoint LLM runtime (penting)
+
+- `/v1/chat/completions` di `127.0.0.1:60000` adalah **agen OpenHands**, bukan LLM
+  polos: prompt selalu diawali system prompt OpenHands (~17k token).
+- Hanya **pesan pengguna terakhir + system prompt** yang benar-benar dipakai
+  model. Riwayat di `messages` tidak diikuti. Karena itu transkrip percakapan
+  disisipkan ke system prompt (`agent._transcript`).
+- Satu langkah dibatasi **120 detik** oleh runtime (balasan `504 Agent run
+  timed out`). `_stream_step` mencoba sekali lagi bila belum ada token terkirim.
+- Hanya model `openhands_Default` yang aktif di runtime ini; model lain membalas
+  `500 Agent run ended with status: error`.
+- Kredensial: `config.llm_credentials()` membaca `SESSION_API_KEY` dari proses
+  `openhands-agent-server` (atau env `LLM_API_KEY`). Header wajib
+  `X-Session-API-Key`.
+
+## Pencarian web
+
+DuckDuckGo HTML diakses lewat proxy pembaca `https://r.jina.ai/` karena
+Mojeek/DDG langsung sering diblokir. Bila hasil kosong, `web_search` mengulang
+dengan kueri yang disederhanakan (`_simplify`). Snippet diambil dari tautan
+kedua pada blok hasil — tautan pertama adalah judul.
+
+## Konvensi kode
+
+- Python 3.13, tanpa framework selain FastAPI/httpx; frontend tanpa build step.
+- Alat baru: daftarkan di `tools.TOOLS` lalu tambahkan namanya ke `tools=[...]`
+  pada mode di `modes.py`. Ikon UI dipetakan di `app/static/app.js` (`TOOL_ICONS`).
+- Semua teks UI dan persona berbahasa Indonesia.
+- Ikon UI memakai SVG inline (`ICONS` di `app.js`), jangan emoji: font emoji
+  tidak tersedia di lingkungan browser runtime.
