@@ -80,6 +80,7 @@ function toast(message) {
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
+    cache: "no-store",
     headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
     ...options,
   });
@@ -250,9 +251,18 @@ function renderModes() {
 
 function renderModels() {
   const select = $("#modelSelect");
+  if (!state.models.length) {
+    select.innerHTML = '<option value="">model tidak tersedia</option>';
+    select.disabled = true;
+    $("#modelChip").textContent = "tanpa model";
+    return;
+  }
+  select.disabled = false;
+  if (!state.models.some((m) => m.id === state.model)) state.model = state.models[0].id;
   select.innerHTML = state.models
     .map((m) => `<option value="${esc(m.id)}"${m.id === state.model ? " selected" : ""}>${esc(m.label)}</option>`)
     .join("");
+  $("#modelChip").textContent = modelLabel(state.model);
   select.addEventListener("change", () => {
     state.model = select.value;
     $("#modelChip").textContent = modelLabel(state.model);
@@ -718,10 +728,16 @@ async function boot() {
   localStorage.nara_model = state.model;
   state.convListCache = data.conversations;
 
+  if (!data.models.length) {
+    try {
+      const fresh = await api("/api/models/refresh", { method: "POST" });
+      state.models = fresh.models || [];
+    } catch (_) {}
+  }
+
   renderModes();
   renderModels();
   renderConversations(data.conversations);
-  $("#modelChip").textContent = modelLabel(state.model);
   setMode(localStorage.nara_mode || "general");
   checkHealth();
 
@@ -758,6 +774,25 @@ async function boot() {
     $("#scrim").classList.add("show");
   });
   $("#scrim").addEventListener("click", closeSidebar);
+  $("#modelChip").addEventListener("click", () => {
+    $("#sidebar").classList.add("open");
+    $("#scrim").classList.add("show");
+    $("#modelSelect").focus();
+  });
+  $("#refreshModels").addEventListener("click", async (event) => {
+    const btn = event.currentTarget;
+    btn.classList.add("spin");
+    try {
+      const fresh = await api("/api/models/refresh", { method: "POST" });
+      state.models = fresh.models || [];
+      renderModels();
+      toast(state.models.length ? `${state.models.length} model siap` : "Tidak ada model yang menjawab");
+    } catch (err) {
+      toast(`Gagal memuat model: ${err.message}`);
+    } finally {
+      btn.classList.remove("spin");
+    }
+  });
 
   $("#thread").addEventListener("scroll", () => {
     const el = $("#thread");
@@ -771,7 +806,23 @@ async function boot() {
   });
 }
 
-boot().catch((err) => {
-  console.error(err);
-  toast(`Gagal memuat: ${err.message}`);
-});
+async function bootWithRetry() {
+  const wait = [0, 1000, 2000, 4000];
+  let lastError = null;
+  for (const delay of wait) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    try {
+      await boot();
+      $("#offline").classList.add("hidden");
+      return;
+    } catch (err) {
+      lastError = err;
+      console.error(err);
+    }
+  }
+  $("#offline").classList.remove("hidden");
+  $("#retryBoot").addEventListener("click", () => location.reload());
+  toast(`Gagal memuat: ${lastError?.message || "backend tidak menjawab"}`);
+}
+
+bootWithRetry();

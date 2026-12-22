@@ -41,8 +41,12 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 async def revalidate_assets(request: Request, call_next):
     """Serve fresh JS/CSS after a restart instead of a stale browser copy."""
     response = await call_next(request)
-    if request.url.path.startswith("/static/"):
+    path = request.url.path
+    if path.startswith("/static/"):
         response.headers["Cache-Control"] = "no-cache"
+    elif path.startswith("/api/"):
+        # Model catalogs and conversation lists must never come from cache.
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024

@@ -32,7 +32,12 @@
     <div class="sidebar-foot">
       <label class="field">
         <span>Model</span>
-        <select id="modelSelect"></select>
+        <div class="model-row">
+          <select id="modelSelect"></select>
+          <button id="refreshModels" class="icon-btn small" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+          </button>
+        </div>
       </label>
       <div id="llmStatus" class="status"><i></i> memeriksa…</div>
     </div>
@@ -40,6 +45,10 @@
   <div id="scrim" class="scrim"></div>
 
   <main class="main">
+    <div id="offline" class="offline hidden" role="alert">
+      <span>Backend tidak menjawab. Pastikan server berjalan di port yang sama.</span>
+      <button id="retryBoot" type="button">Coba lagi</button>
+    </div>
     <header class="topbar">
       <button id="menuBtn" class="icon-btn only-mobile" aria-label="Buka menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="topbar-title">

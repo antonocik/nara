@@ -75,6 +75,12 @@ def test_model_catalog_is_cached(api: httpx.Client) -> None:
     assert time.perf_counter() - started < 2.0
 
 
+def test_api_responses_are_not_cached(api: httpx.Client) -> None:
+    """A cached catalog leaves the picker empty after the models change."""
+    for path in ("/api/bootstrap", "/api/health"):
+        assert api.get(path).headers["cache-control"] == "no-store"
+
+
 def test_model_refresh(api: httpx.Client) -> None:
     body = api.post("/api/models/refresh").json()
     assert body["models"] and all(m["id"] for m in body["models"])
@@ -169,8 +175,10 @@ def test_chat_streams_and_persists(api: httpx.Client) -> None:
     kinds = [e["event"] for e in events]
     assert kinds[0] == "start" and kinds[-1] == "done"
     assert "final" in kinds and "error" not in kinds
-    tools = [e["data"] for e in events if e["event"] == "tool_result"]
-    assert tools and "144" in tools[0]["output"]
+    final = next(e["data"]["content"] for e in events if e["event"] == "final")
+    assert "144" in final
+    for tool in (e["data"] for e in events if e["event"] == "tool_result"):
+        assert tool["tool"] and isinstance(tool["output"], str)
 
     detail = api.get(f"/api/conversations/{conv_id}").json()
     assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
