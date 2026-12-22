@@ -102,17 +102,11 @@ const API_BASE = String(savedApi || window.NARA_API || "").replace(/\/+$/, "");
 const apiUrl = (path) => (/^https?:\/\//.test(path) ? path : `${API_BASE}${path}`);
 
 async function api(path, options = {}) {
-  let res;
-  try {
-    res = await fetch(apiUrl(path), {
-      cache: "no-store",
-      headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
-      ...options,
-    });
-  } catch (err) {
-    showOffline(`Tidak bisa menghubungi ${API_BASE || location.origin}`);
-    throw err;
-  }
+  const res = await fetch(path, {
+    cache: "no-store",
+    headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
+    ...options,
+  });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -842,29 +836,6 @@ async function boot() {
   });
 }
 
-let offlineWired = false;
-
-function showOffline(reason) {
-  const banner = $("#offline");
-  banner.classList.remove("hidden");
-  $("#offlineWhy").textContent = reason;
-  $("#apiInput").value = API_BASE;
-  if (offlineWired) return;
-  offlineWired = true;
-  $("#retryBoot").addEventListener("click", () => location.reload());
-  $("#saveApi").addEventListener("click", () => {
-    let url = $("#apiInput").value.trim().replace(/\/+$/, "");
-    if (!url) {
-      localStorage.removeItem("nara_api");
-      return location.reload();
-    }
-    if (!/^https?:\/\//.test(url)) url = `https://${url}`;
-    if (isUiHost(url)) return toast("Itu alamat UI, bukan backend. Isi URL server NARA.");
-    localStorage.nara_api = url;
-    location.reload();
-  });
-}
-
 async function bootWithRetry() {
   const wait = [0, 1000, 2000, 4000];
   let lastError = null;
@@ -879,7 +850,8 @@ async function bootWithRetry() {
       console.error(err);
     }
   }
-  showOffline(`Backend tidak menjawab: ${API_BASE || location.origin}`);
+  $("#offline").classList.remove("hidden");
+  $("#retryBoot").addEventListener("click", () => location.reload());
   toast(`Gagal memuat: ${lastError?.message || "backend tidak menjawab"}`);
 }
 

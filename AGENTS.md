@@ -92,23 +92,6 @@ Nama profil menjadi id model dengan awalan `openhands_`, jadi beri nama
 Profil lama yang kuncinya kedaluwarsa dibiarkan ada; preflight yang
 menyembunyikannya dari panel.
 
-## GitHub Pages
-
-Situs publik `https://antonocik.github.io/nara/` dilayani dari `docs/` di
-branch `main` (Pages: branch `main`, folder `/docs`). Jangan edit `docs/`
-manual — bangun ulang:
-
-```bash
-python scripts/build_pages.py --api https://<host-backend-sandbox>
-```
-
-`docs/config.js` menyimpan `window.NARA_API`; kalau backend mati, UI
-menampilkan kolom URL backend (tersimpan di `localStorage.nara_api`) atau bisa
-dipaksa lewat `?api=...`. CORS di `app/main.py` (`NARA_ALLOWED_ORIGINS`,
-default `*`) wajib ada, tanpa itu browser memblokir semua panggilan dari
-github.io dengan pesan "Failed to fetch". `tests/test_app.py` menjaga dua hal
-ini: header CORS dan `docs/` yang sinkron dengan `app/static/`.
-
 ## Dua port
 
 Sandbox mengekspos dua host: `work-1` → port 12000 dan `work-2` → port 12001.

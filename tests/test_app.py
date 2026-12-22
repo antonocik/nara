@@ -75,36 +75,6 @@ def test_model_catalog_is_cached(api: httpx.Client) -> None:
     assert time.perf_counter() - started < 2.0
 
 
-def test_api_allows_cross_origin_ui(api: httpx.Client) -> None:
-    """The GitHub Pages build calls this API from another origin."""
-    headers = {"Origin": "https://antonocik.github.io"}
-    pre = api.options("/api/bootstrap", headers={
-        **headers, "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "content-type",
-    })
-    assert pre.headers["access-control-allow-origin"] in ("*", headers["Origin"])
-    assert api.get("/api/health", headers=headers).headers["access-control-allow-origin"] in (
-        "*", headers["Origin"],
-    )
-
-
-def test_frontend_uses_the_configured_api_base() -> None:
-    """A hardcoded /api path breaks the UI once it is hosted on GitHub Pages."""
-    src = (Path(__file__).resolve().parent.parent / "app" / "static" / "app.js").read_text()
-    assert 'fetch("/api' not in src and "fetch('/api" not in src and "fetch(`/api" not in src
-    assert 'fetch(apiUrl("/api/chat")' in src
-
-
-def test_pages_build_is_current() -> None:
-    """docs/ is generated from app/static; a stale copy breaks the live site."""
-    root = Path(__file__).resolve().parent.parent
-    docs = root / "docs"
-    assert (docs / "index.html").exists() and (docs / "config.js").exists()
-    for name in ("app.js", "styles.css"):
-        assert (docs / name).read_bytes() == (root / "app" / "static" / name).read_bytes()
-    assert "config.js" in (docs / "index.html").read_text()
-
-
 def test_api_responses_are_not_cached(api: httpx.Client) -> None:
     """A cached catalog leaves the picker empty after the models change."""
     for path in ("/api/bootstrap", "/api/health"):
