@@ -34,8 +34,23 @@ setelah reset, jalankan ulang `./run.sh` dan cek `/api/health`.
   disisipkan ke system prompt (`agent._transcript`).
 - Satu langkah dibatasi **120 detik** oleh runtime (balasan `504 Agent run
   timed out`). `_stream_step` mencoba sekali lagi bila belum ada token terkirim.
-- Hanya model `openhands_Default` yang aktif di runtime ini; model lain membalas
-  `500 Agent run ended with status: error`.
+- `/v1/models` mengiklankan **semua** profil yang tersimpan, tapi hanya profil
+  yang kuncinya punya akses ke modelnya yang benar-benar menjawab. Profil lain
+  membalas `500 Agent run ended with status: error`. `app/models.py` karena itu
+  mem-preflight tiap profil lewat `POST /api/profiles/{name}/validate` (ping 1
+  token, tanpa menjalankan agen dan tanpa membuat percakapan) dan hanya
+  menampilkan yang lolos. Jangan kembali memakai `/v1/models` mentah.
+- Preflight butuh konfigurasi profil; ambil lewat `GET /api/profiles/{name}`
+  dengan header `X-Expose-Secrets: encrypted`, lalu kirim apa adanya ke
+  `/validate` (server yang mendekripsi). Jangan pakai `plaintext`: NARA tidak
+  boleh memegang kredensial provider.
+- Hasil katalog disimpan di `data/models.json` (TTL `MODEL_CACHE_TTL`, default 6
+  jam). `MODEL_PREFLIGHT=0` mematikan penyaringan (berguna saat menunjuk
+  `LLM_BASE_URL` ke endpoint non-runtime).
+- Bila model yang diminta ditolak provider (403/404, atau
+  `team_model_access_denied`), `_stream_completion` pindah sekali ke
+  `DEFAULT_MODEL` dan mengirim event `status`; model itu juga dibuang dari
+  katalog lewat `models.mark_unavailable`.
 - Kredensial: `config.llm_credentials()` membaca `SESSION_API_KEY` dari proses
   `openhands-agent-server` (atau env `LLM_API_KEY`). Header wajib
   `X-Session-API-Key`.
@@ -50,6 +65,7 @@ kedua pada blok hasil — tautan pertama adalah judul.
 ## Konvensi kode
 
 - Python 3.13, tanpa framework selain FastAPI/httpx; frontend tanpa build step.
+- Katalog model ada di `app/models.py`; jangan menaruh logika model di `main.py`.
 - Alat baru: daftarkan di `tools.TOOLS` lalu tambahkan namanya ke `tools=[...]`
   pada mode di `modes.py`. Ikon UI dipetakan di `app/static/app.js` (`TOOL_ICONS`).
 - Semua teks UI dan persona berbahasa Indonesia.

@@ -43,6 +43,8 @@ Semua opsional; nilai default sudah cocok untuk runtime OpenHands.
 | `LLM_API_KEY` | — | Kunci eksplisit (mis. kunci provider sendiri) |
 | `SESSION_API_KEY` | dibaca otomatis | Kunci sesi agent-server runtime |
 | `LLM_MODEL` | `openhands_Default` | Model default |
+| `MODEL_PREFLIGHT` | `1` | Uji tiap model sebelum ditampilkan |
+| `MODEL_CACHE_TTL` | `21600` | Umur cache katalog model (detik) |
 | `AGENT_MAX_STEPS` | `4` | Batas langkah alat per pesan |
 | `LLM_TIMEOUT` | `300` | Timeout HTTP ke LLM (detik) |
 | `APP_PORT` | `12000` | Port server |
@@ -104,8 +106,14 @@ curl -N -X POST localhost:12000/api/chat -H 'Content-Type: application/json' \
 - Alat dibatasi per mode — mode Penerjemah, misalnya, tidak bisa menjalankan kode.
 - Runtime membatasi satu langkah LLM maksimal 120 detik. Jika terlampaui, NARA
   mencoba sekali lagi lalu memberi pesan yang jelas ke pengguna.
-- Hanya model yang aktif di runtime yang bisa dipakai; model lain akan
-  menghasilkan pesan "belum aktif", bukan kegagalan senyap.
+- Daftar model di panel kiri hanya berisi model yang benar-benar menjawab.
+  Runtime tetap mengiklankan semua profil yang tersimpan, padahal profil yang
+  kuncinya tidak punya akses ke modelnya akan membalas `500`. Karena itu tiap
+  profil diuji lebih dulu (ping 1 token, tanpa menjalankan agen) dan yang gagal
+  disembunyikan. Model default adalah model gratis bawaan runtime
+  (`deepseek-v4.1-flash`).
+- Kalau model yang dipilih ternyata ditolak provider (403/404), NARA otomatis
+  pindah ke model default dan memberi tahu pengguna lewat status, bukan gagal.
 
 ## Struktur berkas
 
@@ -115,6 +123,7 @@ app/
   store.py     SQLite (percakapan, pesan, dokumen, memori)
   modes.py     definisi 8 mode
   tools.py     registry alat + sandbox python
+  models.py    katalog model: preflight + cache
   agent.py     loop agen, parsing tool-call, streaming
   main.py      FastAPI, SSE, unggah dokumen
   static/      index.html, styles.css, app.js

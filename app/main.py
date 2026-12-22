@@ -11,13 +11,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-import httpx
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agent, store
+from . import agent, models, store
 from .config import DB_PATH, DEFAULT_MODEL, SANDBOX_DIR, STATIC_DIR, llm_credentials
 from .modes import get_mode, modes_payload
 
@@ -28,7 +27,6 @@ app = FastAPI(title="NARA - Multi-Function AI Agent", docs_url=None, redoc_url=N
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-MODEL_CACHE: dict[str, Any] = {"items": [], "ts": 0.0}
 
 
 @app.on_event("startup")
@@ -88,36 +86,15 @@ def friendly_error(raw: str) -> str:
             "Model kehabisan waktu (batas 120 detik per langkah). Coba pertanyaan yang lebih "
             "spesifik, kurangi lampiran, atau ulangi sekali lagi."
         )
+    if "not available for this api key" in raw.lower() or "team_model_access_denied" in raw.lower():
+        return "Model ini tidak termasuk paket akun kamu. Pilih model lain di panel kiri."
     if "Agent run ended with status: error" in raw:
-        return "Model ini belum aktif di runtime. Pilih model Default di panel kiri."
+        return "Model ini sedang tidak bisa dipakai. Pilih model lain di panel kiri."
     if "Koneksi ke model gagal" in raw:
         return "Koneksi ke model terputus. Periksa jaringan lalu coba lagi."
     if "Kunci LLM" in raw:
         return raw
     return f"Terjadi kesalahan internal: {raw[:300]}"
-
-
-async def fetch_models() -> list[dict[str, str]]:
-    now = time.time()
-    if MODEL_CACHE["items"] and now - MODEL_CACHE["ts"] < 120:
-        return MODEL_CACHE["items"]
-    base, key = llm_credentials()
-    try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.get(
-                f"{base}/models",
-                headers={"X-Session-API-Key": key, "Authorization": f"Bearer {key}"},
-            )
-            resp.raise_for_status()
-            items = []
-            for m in resp.json().get("data", []):
-                label = re.sub(r"^(openhands_)+", "", m["id"]).replace("openhands/", "")
-                items.append({"id": m["id"], "label": label or m["id"]})
-    except Exception as exc:  # noqa: BLE001
-        log.warning("model list failed: %s", exc)
-        items = [{"id": DEFAULT_MODEL, "label": "Default"}]
-    MODEL_CACHE.update(items=items, ts=now)
-    return items
 
 
 # --------------------------------------------------------------------- routes
@@ -137,14 +114,20 @@ async def health() -> dict[str, Any]:
 
 @app.get("/api/bootstrap")
 async def bootstrap() -> dict[str, Any]:
-    models = await fetch_models()
+    catalog = await models.fetch_models()
+    default = DEFAULT_MODEL if any(m["id"] == DEFAULT_MODEL for m in catalog) else catalog[0]["id"]
     return {
         "app": {"name": "NARA", "tagline": "Satu agen, banyak kemampuan"},
         "modes": modes_payload(),
-        "models": models,
-        "default_model": DEFAULT_MODEL if any(m["id"] == DEFAULT_MODEL for m in models) else models[0]["id"],
+        "models": catalog,
+        "default_model": default,
         "conversations": store.list_conversations(),
     }
+
+
+@app.post("/api/models/refresh")
+async def refresh_models() -> dict[str, Any]:
+    return {"models": await models.fetch_models(force=True)}
 
 
 class ConversationIn(BaseModel):

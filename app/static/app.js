@@ -710,6 +710,7 @@ async function boot() {
   state.model = localStorage.nara_model && data.models.some((m) => m.id === localStorage.nara_model)
     ? localStorage.nara_model
     : data.default_model;
+  localStorage.nara_model = state.model;
   state.convListCache = data.conversations;
 
   renderModes();

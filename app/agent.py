@@ -12,8 +12,8 @@ from typing import Any, AsyncIterator
 
 import httpx
 
-from . import store, tools
-from .config import MAX_AGENT_STEPS, REQUEST_TIMEOUT, llm_credentials
+from . import models, store, tools
+from .config import DEFAULT_MODEL, MAX_AGENT_STEPS, REQUEST_TIMEOUT, llm_credentials
 from .modes import Mode
 
 TOOL_BLOCK_RE = re.compile(r"```(?:tool|json)?\s*(\{.*?\})\s*```", re.S)
@@ -54,6 +54,25 @@ class LLMError(RuntimeError):
     pass
 
 
+MODEL_ACCESS_HINTS = (
+    "not available for this api key",
+    "team_model_access_denied",
+    "model_not_found",
+    "invalid model",
+    # The runtime hides the provider error behind this generic message, which
+    # in practice means the profile's model is not usable.
+    "agent run ended with status: error",
+)
+
+
+def is_model_access_error(status: int, body: str) -> bool:
+    """True when the provider rejected the model itself, not the request."""
+    if status in (403, 404):
+        return True
+    lowered = body.lower()
+    return any(hint in lowered for hint in MODEL_ACCESS_HINTS)
+
+
 def build_system_prompt(
     mode: Mode,
     transcript: str = "",
@@ -82,9 +101,12 @@ def build_system_prompt(
 
 
 async def _stream_completion(
-    messages: list[dict[str, Any]], model: str, temperature: float = 0.6
+    messages: list[dict[str, Any]],
+    model: str,
+    temperature: float = 0.6,
+    allow_fallback: bool = True,
 ) -> AsyncIterator[dict[str, str]]:
-    """Yield {'type': 'content'|'reasoning', 'text': ...} deltas from the LLM."""
+    """Yield {'type': 'content'|'reasoning'|'status', ...} deltas from the LLM."""
     base, key = llm_credentials()
     payload = {
         "model": model,
@@ -109,6 +131,19 @@ async def _stream_completion(
                         continue
                     if resp.status_code >= 400:
                         body = (await resp.aread()).decode(errors="replace")[:500]
+                        rejected = is_model_access_error(resp.status_code, body)
+                        if allow_fallback and rejected and model != DEFAULT_MODEL:
+                            models.mark_unavailable(model)
+                            yield {
+                                "type": "status",
+                                "text": f"Model {models.label_for(model)} tidak tersedia untuk akun ini, "
+                                f"memakai {models.label_for(DEFAULT_MODEL)}.",
+                            }
+                            async for delta in _stream_completion(
+                                messages, DEFAULT_MODEL, temperature, allow_fallback=False
+                            ):
+                                yield delta
+                            return
                         raise LLMError(f"LLM HTTP {resp.status_code}: {body}")
                     async for line in resp.aiter_lines():
                         if not line or not line.startswith("data:"):
@@ -160,6 +195,9 @@ async def _stream_step(
         emitted = 0
         try:
             async for delta in _stream_completion(messages, model):
+                if delta["type"] == "status":
+                    yield {"type": "status", "message": delta["text"]}
+                    continue
                 if delta["type"] == "reasoning":
                     yield {"type": "reasoning", "delta": delta["text"]}
                     continue
